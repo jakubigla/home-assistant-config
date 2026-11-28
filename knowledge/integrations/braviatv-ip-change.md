@@ -1,6 +1,5 @@
 ---
-summary: braviatv silently shows TV off after its IP changes — no reconfigure; delete + re-add (PSK)
-  keeps entity_ids.
+summary: braviatv shows TV off silently after an IP change; no reconfigure, re-add keeps entity_ids.
 before_action:
   - About to move a Sony Bravia TV to another VLAN, switch port or wifi→wired
   - About to change the host of a braviatv config entry
@@ -16,7 +15,8 @@ on_symptom:
 - **A changed TV IP = `media_player.*` stuck `off`, entry still `loaded`, zero log errors.**
   Cast entity keeps working (mDNS), so the house looks fine. (77A80L went wifi→wired on IoT
   2026-11-22; TV-state automations dead for 6 days.) Check entry host vs UniFi client IP:
-  `jq '.data.entries[]|select(.domain=="braviatv")|.data.host' /config/.storage/core.config_entries`.
+  `jq '.data.entries[]|select(.domain=="braviatv")|.data.host'
+  /config/.storage/core.config_entries`.
 - **It never self-heals and has no reconfigure step** (flow API → HTTP 400 "doesn't support step
   reconfigure"). Reauth reuses the stored host. SSDP host-update matches UDN unique_ids only; user
   entries are keyed by CID, so discovery never updates them (and SSDP doesn't cross VLANs anyway).
