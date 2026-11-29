@@ -21,10 +21,10 @@ on_symptom:
   (2026-11-29: TV LEDs dark although TV automation + relay worked; see missing-entity-silent-noop.)
 - **Diagnose with a read, not a toggle:** `mqtt.publish` topic `zigbee2mqtt/<name>/get`, payload
   `{"state":""}`. A powered bulb answers within a second and flips online — proves it was reachable.
-- **Fix: per-device `availability: false`** under the device's `friendly_name` in the Z2M config,
-  then restart the Z2M add-on (~30 s Zigbee gap). Discovery then uses only `zigbee2mqtt/bridge/state`
-  for that device, so HA always sends commands. The Z2M config is **not in this repo** — edit on the
-  box over SSH, back it up first (`configuration.yaml.bak-<date>`).
+- **Fix: per-device `availability: false`** under the device's `friendly_name` in the Z2M
+  config, then restart the Z2M add-on (~30 s Zigbee gap). Discovery then uses only
+  `zigbee2mqtt/bridge/state` for that device, so HA always sends commands. The Z2M config is
+  **not in this repo** — edit on the box over SSH, back up first (`configuration.yaml.bak-<date>`).
 - **Only for bulbs whose power is cut on purpose.** A device whose `lastSeen` in
   `/config/zigbee2mqtt/database.db` is weeks old is gone from the mesh (2026-11-29: `bedroom_leds`
   last seen 2026-10-26, `attic_snapback_leds` 2026-08-18) — disabling availability just hides it.
