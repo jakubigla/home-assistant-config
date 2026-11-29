@@ -13,6 +13,9 @@ description: >
   would then re-fire every 30 min. Mirrors the gating in
   garden_soil_probe_silent_reset.
 id: garden-soil-moisture-alert-reset
+# Disabled 2026-11-29: soil probes are off (devices disabled in the HA
+# registry). Remove this line and re-enable the devices to bring it back.
+initial_state: false
 
 mode: single
 

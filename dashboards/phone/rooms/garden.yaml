@@ -74,44 +74,6 @@ sections:
               never{% else %}{{ v | as_timestamp
                  | timestamp_custom('%a %H:%M') }}{% endif %}
 
-  # ── Soil moisture (monitoring) ─────────────────────────────
-  # Probes are observational only — they do NOT gate any run. Dry,
-  # waterlogged and silent-probe conditions are pushed as notifications
-  # by garden_soil_moisture_alert / garden_soil_probe_silent_watchdog.
-  - cards:
-      - type: heading
-        heading: Soil Moisture
-        heading_style: title
-        icon: mdi:water-percent
-      - type: grid
-        columns: 2
-        square: false
-        cards:
-          - type: sensor
-            entity: sensor.pergola_left_flowerbed_soil_moisture
-            name: Pergola L
-            icon: mdi:flower
-            graph: line
-            hours_to_show: 48
-          - type: sensor
-            entity: sensor.pergola_right_flowerbed_soil_moisture
-            name: Pergola R
-            icon: mdi:flower
-            graph: line
-            hours_to_show: 48
-          - type: sensor
-            entity: sensor.sona_flowerbed_soil_moisture
-            name: Sona
-            icon: mdi:flower-outline
-            graph: line
-            hours_to_show: 48
-          - type: sensor
-            entity: sensor.vertical_garden_soil_moisture
-            name: Vertical
-            icon: mdi:sprout
-            graph: line
-            hours_to_show: 48
-
   # ── Run Now ────────────────────────────────────────────────
   - cards:
       - type: heading

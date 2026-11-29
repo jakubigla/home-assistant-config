@@ -23,6 +23,9 @@ description: >
   per day; garden_soil_moisture_alert_reset clears it at midnight or on full
   recovery.
 id: garden-soil-moisture-alert
+# Disabled 2026-11-29: soil probes are off (devices disabled in the HA
+# registry). Remove this line and re-enable the devices to bring it back.
+initial_state: false
 
 mode: single
 

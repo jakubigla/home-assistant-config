@@ -16,6 +16,9 @@ description: >
   here, cleared when a silent probe reports again or at midnight by
   garden_soil_probe_silent_reset, so the alert fires at most once per day.
 id: garden-soil-probe-silent-watchdog
+# Disabled 2026-11-29: soil probes are off (devices disabled in the HA
+# registry). Remove this line and re-enable the devices to bring it back.
+initial_state: false
 
 mode: single
 
