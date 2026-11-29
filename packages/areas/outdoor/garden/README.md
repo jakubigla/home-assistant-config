@@ -220,7 +220,7 @@ While `input_boolean.cleaning_mode` is on (misc package, phone Home toggle, auto
 - `weather.forecast_home` — Met.no, hourly forecast fetch (drip skip + legacy)
 - `sensor.garden_forecast_today` — today's forecast high + UV + condition; drives Smart heat tiers (from `bootstrap/` or a dedicated template)
 - Open-Meteo free API (no key) — via `!secret garden_rain_url`, powers `sensor.garden_rain_accumulation`
-- `sensor.pergola_left_flowerbed_soil_moisture`, `sensor.pergola_right_flowerbed_soil_moisture`, `sensor.sona_flowerbed_soil_moisture`, `sensor.vertical_garden_soil_moisture` — capacitive soil probes. **Observational only** — they feed the dry/waterlogged alerts, the silent-probe watchdog, and the tablet's Soil Moisture section; they do not gate any run.
+- `sensor.pergola_left_flowerbed_soil_moisture`, `sensor.pergola_right_flowerbed_soil_moisture`, `sensor.sona_flowerbed_soil_moisture`, `sensor.vertical_garden_soil_moisture` — capacitive soil probes. **Observational only** — they feed the dry/waterlogged alerts, the silent-probe watchdog, and the tablet's Soil Moisture section; they do not gate any run. **Disabled since 2026-11-29:** all 4 probe devices are disabled in the HA device registry, the four `garden_soil_*` automations carry `initial_state: false`, and the Soil Moisture cards are gone from the tablet Outdoor and phone Garden views. To bring them back: re-enable the devices, drop `initial_state: false`, and restore the cards from git history.
 - `notify.mobile_app_iglofon` — skip/abort notifications from the Seasonal automation + manual run
 - `input_boolean.party_mode` -- house-wide party flag (misc package); when on, the door/presence lighting automation is skipped
 

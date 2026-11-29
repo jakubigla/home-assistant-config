@@ -12,6 +12,9 @@ description: >
   silent — the watchdog would then re-alert every 30 min. Gating on "all fresh"
   keeps the latch set for the whole outage, so the alert fires at most once a day.
 id: garden-soil-probe-silent-reset
+# Disabled 2026-11-29: soil probes are off (devices disabled in the HA
+# registry). Remove this line and re-enable the devices to bring it back.
+initial_state: false
 
 mode: single
 

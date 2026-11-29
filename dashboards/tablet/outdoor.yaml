@@ -78,51 +78,6 @@ sections:
               {% if mode == 'Smart' and tier not in ['n/a', none, 'unknown', 'unavailable'] %}
               {{ tier }}{% else %}—{% endif %}
 
-  # ── Soil moisture (monitoring) ─────────────────────────────
-  # Probes are observational — they do NOT drive irrigation. Drip runs on
-  # fixed days (see 7-Day Schedule) with rain as the veto and a 7-day
-  # guarantee floor. Dry (<30%), waterlogged (>=85%) and silent-probe
-  # (>2h) conditions are pushed as notifications by
-  # garden_soil_moisture_alert / garden_soil_probe_silent_watchdog —
-  # this section is the at-a-glance trend, not the alerting surface.
-  - type: grid
-    column_span: 3
-    cards:
-      - type: heading
-        heading: Soil Moisture
-        heading_style: title
-        icon: mdi:water-percent
-
-      # Live reading + 48h sparkline per bed
-      - type: horizontal-stack
-        grid_options:
-          columns: full
-        cards:
-          - type: sensor
-            entity: sensor.pergola_left_flowerbed_soil_moisture
-            name: Pergola L
-            icon: mdi:flower
-            graph: line
-            hours_to_show: 48
-          - type: sensor
-            entity: sensor.pergola_right_flowerbed_soil_moisture
-            name: Pergola R
-            icon: mdi:flower
-            graph: line
-            hours_to_show: 48
-          - type: sensor
-            entity: sensor.sona_flowerbed_soil_moisture
-            name: Sona
-            icon: mdi:flower-outline
-            graph: line
-            hours_to_show: 48
-          - type: sensor
-            entity: sensor.vertical_garden_soil_moisture
-            name: Vertical
-            icon: mdi:sprout
-            graph: line
-            hours_to_show: 48
-
   # ── 7-Day Schedule ─────────────────────────────────────────
   - type: grid
     cards:
@@ -370,12 +325,6 @@ sections:
         icon: mdi:calendar-clock
       - type: entities
         entities:
-          - entity: sensor.vertical_garden_soil_moisture
-            name: Soil moisture
-            icon: mdi:water-percent
-          - entity: sensor.vertical_garden_temperature
-            name: Soil temperature
-            icon: mdi:thermometer
           - entity: sensor.garden_vertical_last_run
             name: Last run
             icon: mdi:history
@@ -415,39 +364,3 @@ sections:
           {% else %}
           _No drip run recorded yet._
           {% endif %}
-
-      - type: custom:expander-card
-        title: Probe detail
-        icon: mdi:information-outline
-        expanded: false
-        cards:
-          - type: entities
-            entities:
-              - type: section
-                label: Pergola left
-              - entity: sensor.pergola_left_flowerbed_temperature
-                name: Soil temp
-                icon: mdi:thermometer
-              - entity: sensor.pergola_left_flowerbed_battery
-                name: Battery
-              - type: section
-                label: Pergola right
-              - entity: sensor.pergola_right_flowerbed_temperature
-                name: Soil temp
-                icon: mdi:thermometer
-              - entity: sensor.pergola_right_flowerbed_battery
-                name: Battery
-              - type: section
-                label: Sona
-              - entity: sensor.sona_flowerbed_temperature
-                name: Soil temp
-                icon: mdi:thermometer
-              - entity: sensor.sona_flowerbed_battery
-                name: Battery
-              - type: section
-                label: Vertical garden
-              - entity: sensor.vertical_garden_temperature
-                name: Soil temp
-                icon: mdi:thermometer
-              - entity: sensor.vertical_garden_battery
-                name: Battery
