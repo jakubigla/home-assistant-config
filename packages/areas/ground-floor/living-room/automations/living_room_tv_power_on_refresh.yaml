@@ -1,0 +1,49 @@
+---
+alias: Living Room TV Power-On Refresh
+description: >
+  Makes the Bravia media player notice the TV powering on right away.
+
+  braviatv polls every 10 s while the TV is on but drops to every 120 s
+  once the TV answers `standby` (upstream since 2026-04). Since the 77A80L
+  went wired (2026-11-22) it stays reachable and answers `standby` when
+  off, so TV-driven lighting (Living Room TV automation) lagged up to 2 min.
+
+  Android TV Remote (media_player.living_room_tv_android) is push-based
+  and reports power-on within a second. When it does and braviatv still
+  says off, force a braviatv refresh, retrying for ~15 s while the TV's
+  REST API finishes booting. braviatv debounces refreshes (10 s cooldown),
+  so the extra calls are harmless.
+
+  Android TV Remote is only a power signal here; the universal
+  media_player.living_room_tv still follows braviatv / Apple TV.
+id: 7d3f9a2e-6b41-4c8e-a5d0-1e9b8c4f2a67
+
+mode: single
+max_exceeded: silent
+
+trigger:
+  - platform: state
+    entity_id: media_player.living_room_tv_android
+    from:
+      - "off"
+      - "unavailable"
+    to: "on"
+
+conditions:
+  - condition: state
+    entity_id: media_player.living_room_tv_sony_bravia
+    state: "off"
+
+action:
+  - repeat:
+      sequence:
+        - action: homeassistant.update_entity
+          target:
+            entity_id: media_player.living_room_tv_sony_bravia
+        - delay:
+            seconds: 1
+      until:
+        - condition: template
+          value_template: >
+            {{ not is_state('media_player.living_room_tv_sony_bravia', 'off')
+               or repeat.index >= 15 }}
