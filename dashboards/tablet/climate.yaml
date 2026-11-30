@@ -7,7 +7,163 @@ max_columns: 3
 sections:
   - column_span: 3
     cards:
-      # ===== Row 0: House now — outdoor + heat pump at a glance (always) =====
+      # ===== Row 0: Rooms — the headline. Big temperature + humidity, 24 h
+      # trend coloured by comfort band (< 19 blue · 19-20.5 light blue ·
+      # 20.5-23.5 green · 23.5-25 orange · > 25 red). Only the four rooms with
+      # a real hygrometer: FP300 presence sensors read 3-4 °C hot. Bedroom
+      # shows the blended control temperature + its heating target (grey). =====
+      - type: horizontal-stack
+        grid_options:
+          columns: full
+        cards:
+          - type: custom:mini-graph-card
+            name: Living Room
+            icon: mdi:sofa
+            hours_to_show: 24
+            points_per_hour: 2
+            line_width: 3
+            height: 90
+            font_size: 130
+            decimals: 1
+            hour24: true
+            show:
+              legend: false
+              labels: false
+              fill: fade
+              icon_adaptive_color: true
+            color_thresholds_transition: smooth
+            color_thresholds:
+              - value: 0
+                color: "#2196f3"
+              - value: 19
+                color: "#03a9f4"
+              - value: 20.5
+                color: "#4caf50"
+              - value: 23.5
+                color: "#ff9800"
+              - value: 25
+                color: "#f44336"
+            tap_action:
+              action: more-info
+              entity: humidifier.living_room
+            entities:
+              - entity: sensor.living_room_hygro_temperature
+                show_state: true
+              - entity: sensor.living_room_hygro_humidity
+                show_state: true
+                show_graph: false
+          - type: custom:mini-graph-card
+            name: Bedroom
+            icon: mdi:bed
+            hours_to_show: 24
+            points_per_hour: 2
+            line_width: 3
+            height: 90
+            font_size: 130
+            decimals: 1
+            hour24: true
+            show:
+              legend: false
+              labels: false
+              fill: fade
+              icon_adaptive_color: true
+            color_thresholds_transition: smooth
+            color_thresholds:
+              - value: 0
+                color: "#2196f3"
+              - value: 19
+                color: "#03a9f4"
+              - value: 20.5
+                color: "#4caf50"
+              - value: 23.5
+                color: "#ff9800"
+              - value: 25
+                color: "#f44336"
+            tap_action:
+              action: more-info
+              entity: humidifier.bedroom
+            entities:
+              - entity: sensor.bedroom_temperature
+                show_state: true
+              - entity: sensor.bedroom_hygro_humidity
+                show_state: true
+                show_graph: false
+              - entity: sensor.bedroom_heat_target
+                name: Target
+                color: "#9e9e9e"
+                show_state: false
+                smoothing: false
+          - type: custom:mini-graph-card
+            name: Sonia's office
+            icon: mdi:desk-lamp
+            hours_to_show: 24
+            points_per_hour: 2
+            line_width: 3
+            height: 90
+            font_size: 130
+            decimals: 1
+            hour24: true
+            show:
+              legend: false
+              labels: false
+              fill: fade
+              icon_adaptive_color: true
+            color_thresholds_transition: smooth
+            color_thresholds:
+              - value: 0
+                color: "#2196f3"
+              - value: 19
+                color: "#03a9f4"
+              - value: 20.5
+                color: "#4caf50"
+              - value: 23.5
+                color: "#ff9800"
+              - value: 25
+                color: "#f44336"
+            entities:
+              - entity: sensor.sonia_office_hygro_temperature
+                show_state: true
+              - entity: sensor.sonia_office_hygro_humidity
+                show_state: true
+                show_graph: false
+          - type: custom:mini-graph-card
+            name: Office
+            icon: mdi:desk
+            hours_to_show: 24
+            points_per_hour: 2
+            line_width: 3
+            height: 90
+            font_size: 130
+            decimals: 1
+            hour24: true
+            show:
+              legend: false
+              labels: false
+              fill: fade
+              icon_adaptive_color: true
+            color_thresholds_transition: smooth
+            color_thresholds:
+              - value: 0
+                color: "#2196f3"
+              - value: 19
+                color: "#03a9f4"
+              - value: 20.5
+                color: "#4caf50"
+              - value: 23.5
+                color: "#ff9800"
+              - value: 25
+                color: "#f44336"
+            tap_action:
+              action: more-info
+              entity: climate.office_ac
+            entities:
+              - entity: sensor.office_hygro_temperature
+                show_state: true
+              - entity: sensor.office_hygro_humidity
+                show_state: true
+                show_graph: false
+
+      # ===== Row 1: House now — outdoor + heat pump at a glance (always) =====
       - type: custom:mushroom-chips-card
         grid_options:
           columns: full
@@ -71,7 +227,7 @@ sections:
             tap_action:
               action: more-info
 
-      # ===== Row 1: Primary hero — HEATING (winter) =====
+      # ===== Row 2: Heating circuits (winter) — compact tiles, −/+ inline =====
       - type: horizontal-stack
         grid_options:
           columns: full
@@ -80,12 +236,24 @@ sections:
             entity: binary_sensor.cooling_season
             state: "off"
         cards:
-          - type: thermostat
+          - type: tile
             entity: climate.floor_heating
-            name: Floor Heating
-          - type: thermostat
+            name: Floor heating
+            state_content:
+              - hvac_action
+              - current_temperature
+            features_position: inline
+            features:
+              - type: target-temperature
+          - type: tile
             entity: climate.main_heating
-            name: Wall Heaters
+            name: Wall heaters
+            state_content:
+              - hvac_action
+              - current_temperature
+            features_position: inline
+            features:
+              - type: target-temperature
 
       # ===== Row 1b: Heating control (winter) =====
       # HA owns both circuits while heating_auto_control is on: the floor
@@ -153,11 +321,9 @@ sections:
             icon: mdi:weather-night
             display_mode: buttons
 
-      # ===== Row 1: Primary hero — AC (summer) =====
-      # Each AC is a vertical-stack: thermostat dial (live when the unit is online)
-      # + an always-visible status chip that falls back to the room's hygrometer
-      # temperature when the AC is unavailable, so a valid temperature ALWAYS shows.
-      # One card switching content (not a visibility pair) per mushroom-visibility-gotcha.
+      # ===== Row 2: AC units (summer) — compact tiles, −/+ inline; mode via
+      # more-info. Room temperatures live in the Row 0 tiles, so no offline
+      # fallback text is needed here. =====
       - type: horizontal-stack
         grid_options:
           columns: full
@@ -166,56 +332,24 @@ sections:
             entity: binary_sensor.cooling_season
             state: "on"
         cards:
-          - type: vertical-stack
-            cards:
-              - type: thermostat
-                entity: climate.living_room
-                name: Living Room AC
-              - type: custom:mushroom-template-card
-                entity: climate.living_room
-                icon: mdi:air-conditioner
-                icon_color: >-
-                  {% if states('climate.living_room') in ['unavailable', 'unknown'] %}red
-                  {% elif states('climate.living_room') == 'off' %}disabled
-                  {% else %}blue{% endif %}
-                primary: Living Room AC
-                secondary: >-
-                  {% set ac = states('climate.living_room') %}
-                  {% if ac in ['unavailable', 'unknown'] %}
-                    {% set v = states('sensor.living_room_hygro_temperature') %}{{ (v | float) | round(1) if is_number(v) else '–' }}°C · AC offline
-                  {% else %}
-                    {% set tgt = state_attr('climate.living_room', 'temperature') %}
-                    {% set c = state_attr('climate.living_room', 'current_temperature') %}{% set cur = (c | float) | round(1) if is_number(c) else '–' %}
-                    {{ cur }}°C{% if tgt %} → {{ tgt | float(0) | round(1) }}°C{% endif %} · {{ ac | capitalize }}
-                  {% endif %}
-                layout: horizontal
-                tap_action:
-                  action: more-info
-          - type: vertical-stack
-            cards:
-              - type: thermostat
-                entity: climate.bedroom
-                name: Bedroom AC
-              - type: custom:mushroom-template-card
-                entity: climate.bedroom
-                icon: mdi:air-conditioner
-                icon_color: >-
-                  {% if states('climate.bedroom') in ['unavailable', 'unknown'] %}red
-                  {% elif states('climate.bedroom') == 'off' %}disabled
-                  {% else %}blue{% endif %}
-                primary: Bedroom AC
-                secondary: >-
-                  {% set ac = states('climate.bedroom') %}
-                  {% if ac in ['unavailable', 'unknown'] %}
-                    {% set v = states('sensor.bedroom_hygro_temperature') %}{{ (v | float) | round(1) if is_number(v) else '–' }}°C · AC offline
-                  {% else %}
-                    {% set tgt = state_attr('climate.bedroom', 'temperature') %}
-                    {% set c = state_attr('climate.bedroom', 'current_temperature') %}{% set cur = (c | float) | round(1) if is_number(c) else '–' %}
-                    {{ cur }}°C{% if tgt %} → {{ tgt | float(0) | round(1) }}°C{% endif %} · {{ ac | capitalize }}
-                  {% endif %}
-                layout: horizontal
-                tap_action:
-                  action: more-info
+          - type: tile
+            entity: climate.living_room
+            name: Living Room AC
+            state_content:
+              - state
+              - current_temperature
+            features_position: inline
+            features:
+              - type: target-temperature
+          - type: tile
+            entity: climate.bedroom
+            name: Bedroom AC
+            state_content:
+              - state
+              - current_temperature
+            features_position: inline
+            features:
+              - type: target-temperature
 
       # ===== Row 2: Secondary strip — AC chips (winter: AC is secondary) =====
       - type: horizontal-stack
@@ -289,75 +423,6 @@ sections:
             primary: Wall Heaters
             secondary: >-
               {% set v = state_attr('climate.main_heating', 'current_temperature') %}{{ (v | float) | round(1) if is_number(v) else '–' }}°C · {{ state_attr('climate.main_heating', 'hvac_action') | default('idle', true) | capitalize }}
-            layout: horizontal
-            tap_action:
-              action: more-info
-
-      # ===== Row 3: Rooms — colour = comfort (bedroom: vs its heating target);
-      # amber badge = humidity below 35 % =====
-      - type: horizontal-stack
-        grid_options:
-          columns: full
-        cards:
-          - type: custom:mushroom-template-card
-            entity: sensor.living_room_hygro_temperature
-            icon: mdi:sofa
-            icon_color: >-
-              {% set v = states('sensor.living_room_hygro_temperature') %}{% if not is_number(v) %}disabled{% else %}{% set t = v | float %}{% set band = 'blue' if t < 19 else 'light-blue' if t < 20.5 else 'green' if t <= 23.5 else 'orange' if t <= 25 else 'red' %}{{ band }}{% endif %}
-            badge_icon: >-
-              {% set h = states('sensor.living_room_hygro_humidity') %}{{ 'mdi:water-alert' if is_number(h) and h | float < 35 else '' }}
-            badge_color: amber
-            primary: >-
-              {% set v = states('sensor.living_room_hygro_temperature') %}{{ (v | float) | round(1) if is_number(v) else '–' }}° · {% set v = states('sensor.living_room_hygro_humidity') %}{{ (v | float) | round(0) | int if is_number(v) else '–' }} %
-            secondary: >-
-              Living Room
-            layout: horizontal
-            tap_action:
-              action: more-info
-              entity: humidifier.living_room
-          - type: custom:mushroom-template-card
-            entity: sensor.office_hygro_temperature
-            icon: mdi:desk
-            icon_color: >-
-              {% set v = states('sensor.office_hygro_temperature') %}{% if not is_number(v) %}disabled{% else %}{% set t = v | float %}{% set band = 'blue' if t < 19 else 'light-blue' if t < 20.5 else 'green' if t <= 23.5 else 'orange' if t <= 25 else 'red' %}{{ band }}{% endif %}
-            badge_icon: >-
-              {% set h = states('sensor.office_hygro_humidity') %}{{ 'mdi:water-alert' if is_number(h) and h | float < 35 else '' }}
-            badge_color: amber
-            primary: >-
-              {% set v = states('sensor.office_hygro_temperature') %}{{ (v | float) | round(1) if is_number(v) else '–' }}° · {% set v = states('sensor.office_hygro_humidity') %}{{ (v | float) | round(0) | int if is_number(v) else '–' }} %
-            secondary: >-
-              Office
-            layout: horizontal
-            tap_action:
-              action: more-info
-              entity: climate.office_ac
-          - type: custom:mushroom-template-card
-            entity: sensor.bedroom_temperature
-            icon: mdi:bed
-            icon_color: >-
-              {% set v = states('sensor.bedroom_temperature') %}{% set tg = states('sensor.bedroom_heat_target') %}{% if not is_number(v) %}disabled{% elif is_state('binary_sensor.cooling_season', 'off') and is_number(tg) %}{% set d = v | float - tg | float %}{{ 'blue' if d <= -1 else 'light-blue' if d < -0.3 else 'green' if d <= 0.3 else 'orange' if d <= 1 else 'red' }}{% else %}{% set t = v | float %}{% set band = 'blue' if t < 19 else 'light-blue' if t < 20.5 else 'green' if t <= 23.5 else 'orange' if t <= 25 else 'red' %}{{ band }}{% endif %}
-            badge_icon: >-
-              {% set h = states('sensor.bedroom_hygro_humidity') %}{{ 'mdi:water-alert' if is_number(h) and h | float < 35 else '' }}
-            badge_color: amber
-            primary: >-
-              {% set v = states('sensor.bedroom_temperature') %}{{ (v | float) | round(1) if is_number(v) else '–' }}° · {% set v = states('sensor.bedroom_hygro_humidity') %}{{ (v | float) | round(0) | int if is_number(v) else '–' }} %
-            secondary: >-
-              Bedroom{% set tg = states('sensor.bedroom_heat_target') %}{% if is_state('binary_sensor.cooling_season', 'off') and is_number(tg) %} → {{ tg | float | round(1) }}°{% endif %}
-            layout: horizontal
-            tap_action:
-              action: more-info
-          - type: custom:mushroom-template-card
-            entity: sensor.sonia_office_hygro_temperature
-            icon: mdi:desk-lamp
-            icon_color: >-
-              {% set v = states('sensor.sonia_office_hygro_temperature') %}{% if not is_number(v) %}disabled{% else %}{% set t = v | float %}{% set band = 'blue' if t < 19 else 'light-blue' if t < 20.5 else 'green' if t <= 23.5 else 'orange' if t <= 25 else 'red' %}{{ band }}{% endif %}
-            badge_icon: >-
-              {% set h = states('sensor.sonia_office_hygro_humidity') %}{{ 'mdi:water-alert' if is_number(h) and h | float < 35 else '' }}
-            badge_color: amber
-            primary: >-
-              {% set v = states('sensor.sonia_office_hygro_temperature') %}{{ (v | float) | round(1) if is_number(v) else '–' }}° · {% set v = states('sensor.sonia_office_hygro_humidity') %}{{ (v | float) | round(0) | int if is_number(v) else '–' }} %
-            secondary: >-
-              Sonia's office
             layout: horizontal
             tap_action:
               action: more-info
