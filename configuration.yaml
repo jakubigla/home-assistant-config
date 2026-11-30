@@ -42,6 +42,10 @@ lovelace:
   resources:
     - url: /local/community/lovelace-mushroom/mushroom.js
       type: module
+    # mini-graph-card v0.13.0 — not HACS-managed (no HACS on the box): bundle
+    # copied by hand from the GitHub release into www/community (gitignored).
+    - url: /local/community/mini-graph-card/mini-graph-card-bundle.js?v=0.13.0
+      type: module
     # card-mod is loaded via frontend.extra_module_url (packages/frontend) —
     # listing it here too would patch twice (card-mod 4.2 warns about it).
     - url: /local/community/Bubble-Card/bubble-card.js
