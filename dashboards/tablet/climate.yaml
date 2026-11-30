@@ -314,6 +314,7 @@ sections:
             layout: horizontal
             tap_action:
               action: more-info
+              entity: humidifier.living_room
           - type: custom:mushroom-template-card
             entity: sensor.office_hygro_temperature
             icon: mdi:desk
@@ -329,16 +330,17 @@ sections:
             layout: horizontal
             tap_action:
               action: more-info
+              entity: climate.office_ac
           - type: custom:mushroom-template-card
-            entity: sensor.bedroom_hygro_temperature
+            entity: sensor.bedroom_temperature
             icon: mdi:bed
             icon_color: >-
-              {% set v = states('sensor.bedroom_hygro_temperature') %}{% set tg = states('sensor.bedroom_heat_target') %}{% if not is_number(v) %}disabled{% elif is_state('binary_sensor.cooling_season', 'off') and is_number(tg) %}{% set d = v | float - tg | float %}{{ 'blue' if d <= -1 else 'light-blue' if d < -0.3 else 'green' if d <= 0.3 else 'orange' if d <= 1 else 'red' }}{% else %}{% set t = v | float %}{% set band = 'blue' if t < 19 else 'light-blue' if t < 20.5 else 'green' if t <= 23.5 else 'orange' if t <= 25 else 'red' %}{{ band }}{% endif %}
+              {% set v = states('sensor.bedroom_temperature') %}{% set tg = states('sensor.bedroom_heat_target') %}{% if not is_number(v) %}disabled{% elif is_state('binary_sensor.cooling_season', 'off') and is_number(tg) %}{% set d = v | float - tg | float %}{{ 'blue' if d <= -1 else 'light-blue' if d < -0.3 else 'green' if d <= 0.3 else 'orange' if d <= 1 else 'red' }}{% else %}{% set t = v | float %}{% set band = 'blue' if t < 19 else 'light-blue' if t < 20.5 else 'green' if t <= 23.5 else 'orange' if t <= 25 else 'red' %}{{ band }}{% endif %}
             badge_icon: >-
               {% set h = states('sensor.bedroom_hygro_humidity') %}{{ 'mdi:water-alert' if is_number(h) and h | float < 35 else '' }}
             badge_color: amber
             primary: >-
-              {% set v = states('sensor.bedroom_hygro_temperature') %}{{ (v | float) | round(1) if is_number(v) else '–' }}° · {% set v = states('sensor.bedroom_hygro_humidity') %}{{ (v | float) | round(0) | int if is_number(v) else '–' }} %
+              {% set v = states('sensor.bedroom_temperature') %}{{ (v | float) | round(1) if is_number(v) else '–' }}° · {% set v = states('sensor.bedroom_hygro_humidity') %}{{ (v | float) | round(0) | int if is_number(v) else '–' }} %
             secondary: >-
               Bedroom{% set tg = states('sensor.bedroom_heat_target') %}{% if is_state('binary_sensor.cooling_season', 'off') and is_number(tg) %} → {{ tg | float | round(1) }}°{% endif %}
             layout: horizontal
@@ -378,7 +380,7 @@ sections:
             secondary: >-
               {% set s = states('climate.office_heater') %}{% if s in ['unavailable', 'unknown'] %}Offline
               {% elif s == 'off' %}Off
-              {% else %}{% set v = state_attr('climate.office_heater', 'temperature') %}{{ (v | float) | round(1) if is_number(v) else '–' }}° · {{ state_attr('climate.office_heater', 'hvac_action') | default('idle', true) | capitalize }}{% endif %}
+              {% else %}{% set v = state_attr('climate.office_heater', 'temperature') %}→ {{ (v | float) | round(1) if is_number(v) else '–' }}° · {{ state_attr('climate.office_heater', 'hvac_action') | default('idle', true) | capitalize }}{% endif %}
             layout: horizontal
             tap_action:
               action: more-info
@@ -393,7 +395,7 @@ sections:
             secondary: >-
               {% set s = states('climate.gym_heater') %}{% if s in ['unavailable', 'unknown'] %}Offline
               {% elif s == 'off' %}Off
-              {% else %}{% set v = state_attr('climate.gym_heater', 'temperature') %}{{ (v | float) | round(1) if is_number(v) else '–' }}° · {{ state_attr('climate.gym_heater', 'hvac_action') | default('idle', true) | capitalize }}{% endif %}
+              {% else %}{% set v = state_attr('climate.gym_heater', 'temperature') %}→ {{ (v | float) | round(1) if is_number(v) else '–' }}° · {{ state_attr('climate.gym_heater', 'hvac_action') | default('idle', true) | capitalize }}{% endif %}
             layout: horizontal
             tap_action:
               action: more-info
