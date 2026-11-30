@@ -521,13 +521,14 @@ sections:
         points_per_hour: 4
         line_width: 2
         hour24: true
-        height: 140
+        # Full-width: mini-graph-card scales height with width, so keep it low.
+        height: 70
         decimals: 0
         lower_bound_secondary: 0
         upper_bound_secondary: 100
         show:
           state: false
-          fill: fade
+          fill: true
           labels: true
           labels_secondary: true
         entities:
