@@ -270,6 +270,16 @@ sections:
             tap_action:
               action: more-info
               entity: humidifier.bedroom
+          - type: custom:mushroom-template-card
+            entity: sensor.sonia_office_hygro_temperature
+            icon: mdi:desk
+            icon_color: disabled
+            primary: >-
+              {{ states('sensor.sonia_office_hygro_temperature') | float(0) | round(1) }}°C · {{ states('sensor.sonia_office_hygro_humidity') | float(0) | round(0) | int }}%
+            secondary: Sonia's office
+            layout: horizontal
+            tap_action:
+              action: more-info
 
       # ===== Row 4: 24 h trend sparklines (temperature, then humidity) =====
       - type: horizontal-stack
@@ -291,6 +301,11 @@ sections:
             graph: line
             hours_to_show: 24
             name: Bedroom Temp
+          - type: sensor
+            entity: sensor.sonia_office_hygro_temperature
+            graph: line
+            hours_to_show: 24
+            name: Sonia's office Temp
 
       - type: horizontal-stack
         grid_options:
@@ -311,3 +326,8 @@ sections:
             graph: line
             hours_to_show: 24
             name: Bedroom Humidity
+          - type: sensor
+            entity: sensor.sonia_office_hygro_humidity
+            graph: line
+            hours_to_show: 24
+            name: Sonia's office Humidity
