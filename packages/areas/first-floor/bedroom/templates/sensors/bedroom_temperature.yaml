@@ -8,15 +8,19 @@ sensor:
     # Overlay: the single seam every bedroom AC automation reads. Blends the
     # accurate battery hygro (Zigbee) with a bias-corrected FP300 (Matter)
     # fallback so control keeps working when the hygro goes silent-stale.
-    #   - hygro when its last update is < 45 min old (covers ~25 min cadence)
-    #   - else fp300 - 1.3  (measured mean bias, 141 paired samples 2026-06-27..07-02)
+    #   - hygro when its last report is < 2.5 h old. Since 2026-11-30 the
+    #     hygro is a SONOFF SNZB-02D: reports on a 0.2 °C step or ~hourly,
+    #     observed gaps up to 2 h. last_reported (not last_updated) so a
+    #     repeated identical reading still counts as fresh.
+    #   - else fp300 - 1.3  (measured mean bias vs the previous Aqara T1,
+    #     141 paired samples 2026-06-27..07-02; not re-measured for the SNZB)
     state: >
       {% set src = states.sensor.bedroom_hygro_temperature %}
       {% set hy = states('sensor.bedroom_hygro_temperature') %}
-      {% set age = (now() - src.last_updated).total_seconds()
+      {% set age = (now() - src.last_reported).total_seconds()
                    if src is not none else 999999 %}
       {% set fp = states('sensor.bedroom_fp300_temperature') %}
-      {% set hy_ok = hy not in ['unknown', 'unavailable', 'none'] and age < 2700 %}
+      {% set hy_ok = hy not in ['unknown', 'unavailable', 'none'] and age < 9000 %}
       {% if hy_ok %}
         {{ hy | float }}
       {% elif fp not in ['unknown', 'unavailable', 'none'] %}
@@ -27,16 +31,16 @@ sensor:
     availability: >
       {% set src = states.sensor.bedroom_hygro_temperature %}
       {% set hy = states('sensor.bedroom_hygro_temperature') %}
-      {% set age = (now() - src.last_updated).total_seconds()
+      {% set age = (now() - src.last_reported).total_seconds()
                    if src is not none else 999999 %}
       {% set fp = states('sensor.bedroom_fp300_temperature') %}
-      {% set hy_ok = hy not in ['unknown', 'unavailable', 'none'] and age < 2700 %}
+      {% set hy_ok = hy not in ['unknown', 'unavailable', 'none'] and age < 9000 %}
       {{ hy_ok or fp not in ['unknown', 'unavailable', 'none'] }}
     attributes:
       source: >
         {% set src = states.sensor.bedroom_hygro_temperature %}
         {% set hy = states('sensor.bedroom_hygro_temperature') %}
-        {% set age = (now() - src.last_updated).total_seconds()
+        {% set age = (now() - src.last_reported).total_seconds()
                      if src is not none else 999999 %}
-        {% set hy_ok = hy not in ['unknown', 'unavailable', 'none'] and age < 2700 %}
+        {% set hy_ok = hy not in ['unknown', 'unavailable', 'none'] and age < 9000 %}
         {% if hy_ok %}hygro{% else %}fp300_fallback{% endif %}

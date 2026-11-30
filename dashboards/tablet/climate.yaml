@@ -118,7 +118,7 @@ sections:
                 secondary: >-
                   {% set ac = states('climate.living_room') %}
                   {% if ac in ['unavailable', 'unknown'] %}
-                    AC offline
+                    {{ states('sensor.living_room_hygro_temperature') | float(0) | round(1) }}°C · AC offline
                   {% else %}
                     {% set tgt = state_attr('climate.living_room', 'temperature') %}
                     {% set cur = state_attr('climate.living_room', 'current_temperature') | float(0) | round(1) %}
@@ -172,7 +172,7 @@ sections:
             primary: Living Room AC
             secondary: >-
               {% if states('climate.living_room') in ['unavailable', 'unknown'] %}
-                AC offline
+                {{ states('sensor.living_room_hygro_temperature') | float(0) | round(1) }}°C · AC offline
               {% else %}
                 {{ state_attr('climate.living_room', 'current_temperature') | float(0) | round(1) }}°C · {{ states('climate.living_room') | capitalize }}
               {% endif %}
@@ -235,6 +235,18 @@ sections:
           columns: full
         cards:
           - type: custom:mushroom-template-card
+            entity: sensor.living_room_hygro_temperature
+            icon: mdi:sofa
+            icon_color: >-
+              {{ 'blue' if is_state('humidifier.living_room', 'on') else 'disabled' }}
+            primary: >-
+              {{ states('sensor.living_room_hygro_temperature') | float(0) | round(1) }}°C · {{ states('sensor.living_room_hygro_humidity') | float(0) | round(0) | int }}%
+            secondary: Living Room
+            layout: horizontal
+            tap_action:
+              action: more-info
+              entity: humidifier.living_room
+          - type: custom:mushroom-template-card
             entity: sensor.office_hygro_temperature
             icon: mdi:desk
             icon_color: >-
@@ -259,26 +271,41 @@ sections:
               action: more-info
               entity: humidifier.bedroom
 
-      # ===== Row 4: 24 h trend sparklines =====
+      # ===== Row 4: 24 h trend sparklines (temperature, then humidity) =====
       - type: horizontal-stack
         grid_options:
           columns: full
         cards:
+          - type: sensor
+            entity: sensor.living_room_hygro_temperature
+            graph: line
+            hours_to_show: 24
+            name: Living Room Temp
           - type: sensor
             entity: sensor.office_hygro_temperature
             graph: line
             hours_to_show: 24
             name: Office Temp
           - type: sensor
-            entity: sensor.office_hygro_humidity
-            graph: line
-            hours_to_show: 24
-            name: Office Humidity
-          - type: sensor
             entity: sensor.bedroom_hygro_temperature
             graph: line
             hours_to_show: 24
             name: Bedroom Temp
+
+      - type: horizontal-stack
+        grid_options:
+          columns: full
+        cards:
+          - type: sensor
+            entity: sensor.living_room_hygro_humidity
+            graph: line
+            hours_to_show: 24
+            name: Living Room Humidity
+          - type: sensor
+            entity: sensor.office_hygro_humidity
+            graph: line
+            hours_to_show: 24
+            name: Office Humidity
           - type: sensor
             entity: sensor.bedroom_hygro_humidity
             graph: line
