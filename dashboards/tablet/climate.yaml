@@ -23,7 +23,7 @@ sections:
             points_per_hour: 2
             line_width: 3
             height: 90
-            font_size: 130
+            font_size: 80
             decimals: 1
             hour24: true
             show:
@@ -31,7 +31,7 @@ sections:
               labels: false
               fill: fade
               icon_adaptive_color: true
-            color_thresholds_transition: smooth
+            color_thresholds_transition: hard
             color_thresholds:
               - value: 0
                 color: "#2196f3"
@@ -59,7 +59,7 @@ sections:
             points_per_hour: 2
             line_width: 3
             height: 90
-            font_size: 130
+            font_size: 80
             decimals: 1
             hour24: true
             show:
@@ -67,7 +67,7 @@ sections:
               labels: false
               fill: fade
               icon_adaptive_color: true
-            color_thresholds_transition: smooth
+            color_thresholds_transition: hard
             color_thresholds:
               - value: 0
                 color: "#2196f3"
@@ -100,7 +100,7 @@ sections:
             points_per_hour: 2
             line_width: 3
             height: 90
-            font_size: 130
+            font_size: 80
             decimals: 1
             hour24: true
             show:
@@ -108,7 +108,7 @@ sections:
               labels: false
               fill: fade
               icon_adaptive_color: true
-            color_thresholds_transition: smooth
+            color_thresholds_transition: hard
             color_thresholds:
               - value: 0
                 color: "#2196f3"
@@ -133,7 +133,7 @@ sections:
             points_per_hour: 2
             line_width: 3
             height: 90
-            font_size: 130
+            font_size: 80
             decimals: 1
             hour24: true
             show:
@@ -141,7 +141,7 @@ sections:
               labels: false
               fill: fade
               icon_adaptive_color: true
-            color_thresholds_transition: smooth
+            color_thresholds_transition: hard
             color_thresholds:
               - value: 0
                 color: "#2196f3"
