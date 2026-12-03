@@ -1,0 +1,124 @@
+---
+alias: Office heater follows the room target
+description: >
+  Makes the office radiator TRV (climate.office_heater, SONOFF TRVZB) regulate
+  on the ROOM, not on itself, and follow sensor.office_heat_target.
+
+  Sensor: the TRV's own probe sits on the hot radiator and reads 1-2 °C above
+  the room while heating, so a setpoint on it means nothing. HA switches the
+  TRV to remote_temperature and feeds it sensor.office_hygro_temperature on
+  every change plus every 30 min. If HA goes quiet the TRV flags
+  remote_source_offline and falls back to its probe; the select change
+  re-triggers this and puts it back on the remote reading.
+
+  Setpoint: written only when the target CHANGES (slot switch, HA start,
+  master switched on), never as a reconcile. A setpoint turned by hand (knob,
+  app, HomeKit) therefore holds until the next slot switch. Hysteresis is
+  tightened from the TRV default (opens 1 °C under setpoint) to 0.4 °C.
+  The TRV is put in heat (manual) mode if it is in auto, where its own
+  weekly program would overwrite the setpoint; off is left alone.
+  Setpoint writes skip while input_boolean.heating_auto_control is off.
+id: 09ec6169-8cf3-4632-8662-bae98e31ba85
+
+mode: queued
+max: 5
+max_exceeded: silent
+
+triggers:
+  - trigger: state
+    entity_id: sensor.office_heat_target
+    id: target
+  - trigger: state
+    entity_id: input_boolean.heating_auto_control
+    to: "on"
+    id: target
+  - trigger: homeassistant
+    event: start
+    id: target
+  - trigger: state
+    entity_id: sensor.office_hygro_temperature
+    id: feed
+  - trigger: time_pattern
+    minutes: "/30"
+    id: feed
+  - trigger: state
+    entity_id: select.office_heater_temperature_sensor_select
+    id: feed
+
+variables:
+  trv: climate.office_heater
+  room: "{{ states('sensor.office_hygro_temperature') }}"
+  target: "{{ states('sensor.office_heat_target') }}"
+  hysteresis: -0.4
+
+actions:
+  - choose:
+      # --- Feed the room reading to the TRV ---
+      - conditions:
+          - condition: trigger
+            id: feed
+          - condition: template
+            value_template: >
+              {{ is_number(room)
+                 and has_value('number.office_heater_external_temperature_input')
+                 and has_value('select.office_heater_temperature_sensor_select') }}
+        sequence:
+          - action: number.set_value
+            target:
+              entity_id: number.office_heater_external_temperature_input
+            data:
+              value: "{{ room | float | round(1) }}"
+          - if:
+              - condition: not
+                conditions:
+                  - condition: state
+                    entity_id: select.office_heater_temperature_sensor_select
+                    state: remote_temperature
+            then:
+              - action: select.select_option
+                target:
+                  entity_id: select.office_heater_temperature_sensor_select
+                data:
+                  option: remote_temperature
+
+      # --- Apply the target when it changes ---
+      - conditions:
+          - condition: trigger
+            id: target
+          - condition: state
+            entity_id: input_boolean.heating_auto_control
+            state: "on"
+          - condition: template
+            value_template: "{{ is_number(target) and has_value(trv) }}"
+        sequence:
+          - if:
+              - condition: template
+                value_template: >
+                  {{ has_value('number.office_heater_temperature_accuracy')
+                     and states('number.office_heater_temperature_accuracy') | float
+                         != hysteresis }}
+            then:
+              - action: number.set_value
+                target:
+                  entity_id: number.office_heater_temperature_accuracy
+                data:
+                  value: "{{ hysteresis }}"
+          - if:
+              - condition: template
+                value_template: "{{ is_state(trv, 'auto') }}"
+            then:
+              - action: climate.set_hvac_mode
+                target:
+                  entity_id: "{{ trv }}"
+                data:
+                  hvac_mode: heat
+              - delay:
+                  seconds: 3
+          - condition: template
+            value_template: >
+              {{ state_attr(trv, 'temperature') | float(0) != target | float }}
+          - action: climate.set_temperature
+            target:
+              entity_id: "{{ trv }}"
+            data:
+              temperature: "{{ target | float }}"
