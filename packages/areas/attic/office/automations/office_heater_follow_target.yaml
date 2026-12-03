@@ -2,7 +2,8 @@
 alias: Office heater follows the room target
 description: >
   Makes the office radiator TRV (climate.office_heater, SONOFF TRVZB) regulate
-  on the ROOM, not on itself, and follow sensor.office_heat_target.
+  on the ROOM, not on itself, and keep the office at or above
+  sensor.office_heat_target (a floor).
 
   Sensor: the TRV's own probe sits on the hot radiator and reads 1-2 °C above
   the room while heating, so a setpoint on it means nothing. HA switches the
@@ -12,9 +13,12 @@ description: >
   re-triggers this and puts it back on the remote reading.
 
   Setpoint: written only when the target CHANGES (slot switch, HA start,
-  automation reload, master switched on), never as a reconcile. A setpoint turned by hand (knob,
-  app, HomeKit) therefore holds until the next slot switch. Hysteresis is
-  tightened from the TRV default (opens 1 °C under setpoint) to 0.4 °C.
+  automation reload, master switched on), never as a reconcile. A setpoint
+  turned by hand (knob, app, HomeKit) therefore holds until the next slot
+  switch. The TRV gets floor + 0.5 with its tightest band (0.2 °C; default
+  1.0): it reopens at floor + 0.3, so with the radiator's ~20 min lag the
+  room bottoms out around the floor, not under it. (2026-12-03: setpoint =
+  floor with a 0.4 band let the room sit at 22.4 with the valve shut.)
   The TRV is put in heat (manual) mode if it is in auto, where its own
   weekly program would overwrite the setpoint; off is left alone.
   Setpoint writes skip while input_boolean.heating_auto_control is off.
@@ -58,7 +62,9 @@ variables:
   trv: climate.office_heater
   room: "{{ states('sensor.office_hygro_temperature') }}"
   target: "{{ states('sensor.office_heat_target') }}"
-  hysteresis: -0.4
+  # Floor -> TRV setpoint (TRV step is 0.5) and its band (-0.2 is the tightest).
+  margin: 0.5
+  hysteresis: -0.2
 
 actions:
   - choose:
@@ -125,9 +131,10 @@ actions:
                   seconds: 3
           - condition: template
             value_template: >
-              {{ state_attr(trv, 'temperature') | float(0) != target | float }}
+              {{ state_attr(trv, 'temperature') | float(0)
+                 != target | float + margin }}
           - action: climate.set_temperature
             target:
               entity_id: "{{ trv }}"
             data:
-              temperature: "{{ target | float }}"
+              temperature: "{{ target | float + margin }}"
