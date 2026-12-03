@@ -2,7 +2,7 @@
 # Office radiator target, in ROOM temperature. The TRV (climate.office_heater)
 # regulates on sensor.office_hygro_temperature, fed in by
 # office_heater_follow_target, so this is what the room is held at.
-#   comfort 23  from 22:00 the evening before a workday until 18:00 on it, and
+#   comfort 22.5 from 22:00 the evening before a workday until 18:00 on it, and
 #               whenever the office has been in use in the last 60 min
 #   setback 21  otherwise (evenings, nights before days off), and once the
 #               house has been empty for 30 min
@@ -29,7 +29,7 @@ sensor:
                      and now() < today_at('18:00'))
                     or (now() >= today_at('22:00')
                         and (now() + timedelta(days=1)).weekday() < 5) %}
-      {{ 21 if house_empty else (23 if work or used else 21) }}
+      {{ 21 if house_empty else (22.5 if work or used else 21) }}
     attributes:
       slot: >
         {% set p = states.binary_sensor.presence_someone_at_home %}
