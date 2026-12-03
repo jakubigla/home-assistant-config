@@ -38,6 +38,16 @@ trigger:
     for: "00:05:00"
     id: "safety_timeout"
 
+  # Fallback when the motion sensor is dead: an unavailable sensor never
+  # goes on→off, so safety_timeout never fires and a door left open kept
+  # the light on for 10+ hours. Only acts while the sensor is offline,
+  # so a working sensor keeps the 5-minute behaviour above.
+  - platform: state
+    entity_id: light.laundry
+    to: "on"
+    for: "00:15:00"
+    id: "sensor_offline_timeout"
+
 condition:
   # Cleaning mode: cleaners are in; no automatic changes.
   - condition: state
@@ -76,6 +86,21 @@ action:
             id: "safety_timeout"
         sequence:
           - alias: "Turn off the light (safety timeout)"
+            action: light.turn_off
+            target:
+              entity_id: light.laundry
+
+      # Motion sensor offline - 15 min cap on the light instead
+      - conditions:
+          - condition: trigger
+            id: "sensor_offline_timeout"
+          - condition: state
+            entity_id: binary_sensor.laundry_room_sensor_occupancy
+            state:
+              - "unavailable"
+              - "unknown"
+        sequence:
+          - alias: "Turn off the light (motion sensor offline)"
             action: light.turn_off
             target:
               entity_id: light.laundry
