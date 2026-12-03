@@ -12,7 +12,7 @@ description: >
   re-triggers this and puts it back on the remote reading.
 
   Setpoint: written only when the target CHANGES (slot switch, HA start,
-  master switched on), never as a reconcile. A setpoint turned by hand (knob,
+  automation reload, master switched on), never as a reconcile. A setpoint turned by hand (knob,
   app, HomeKit) therefore holds until the next slot switch. Hysteresis is
   tightened from the TRV default (opens 1 °C under setpoint) to 0.4 °C.
   The TRV is put in heat (manual) mode if it is in auto, where its own
@@ -35,6 +35,15 @@ triggers:
   - trigger: homeassistant
     event: start
     id: target
+  # Reload sync: a new or reloaded target sensor is not a state change, so
+  # without this a deploy waits for the next slot switch. Re-applies the
+  # scheduled setpoint (a hand-set knob is overwritten on reload/restart).
+  - trigger: event
+    event_type: automation_reloaded
+    id: target
+  - trigger: event
+    event_type: automation_reloaded
+    id: feed
   - trigger: state
     entity_id: sensor.office_hygro_temperature
     id: feed
