@@ -3,7 +3,7 @@
 # the Bosch program has active: comfort -> day target, eco -> night target.
 # The period comes from climate.main_heating's live setpoint so it tracks the
 # Bosch program (06:00 workdays / 08:00 weekends, eco from 23:00) without
-# duplicating it here. Eco is clamped <= 20.5 and comfort >= 21 by the
+# duplicating it here. Eco is clamped <= 20.5 and comfort >= 25 by the
 # wall-heater loop, so the split at 20.75 needs no lookup of the eco number
 # (comparing to it misread "comfort" for the ~60 s after each eco write) and
 # also classifies a manual Bosch-side setpoint.

@@ -5,7 +5,7 @@ description: >
   against its room sensor on the ground floor, so the bedroom is invisible to
   it. What the bedroom needs is kept in two helpers - input_number.
   hc1_comfort_base (day) and hc1_eco_base (night) - and what is sent to the
-  Bosch is max(base, sensor.floor_heating_target), clamped comfort 21-28 /
+  Bosch is max(base, sensor.floor_heating_target), clamped comfort 25-28 /
   eco 18-20.5. The floor exists because both circuits regulate against the ONE
   ground-floor sensor that hc2 holds at its own setpoint: an hc1 setpoint
   under it means no wall-heater demand at all.
@@ -30,8 +30,15 @@ description: >
   next switch point.
 
   Floor only while hc1 is room-controlled (control type roomflowtemp /
-  roompower); with weather compensation (wdcoptimized, from 2026-11-22) hc1
-  ignores the ground-floor sensor and the levels are just the bases.
+  roompower); with weather compensation (wdc*) hc1 ignores the ground-floor
+  sensor and the levels are just the bases.
+
+  2026-12-03: hc1 is back on roomflowtemp. Under wdcoptimized (11-22..12-03)
+  the setpoint did not move the supply at all (flat ~48 C day and night, eco
+  18 included), so the bedroom could not be cooled for the night. Comfort is
+  now clamped 25-28: well above the ground-floor sensor, so the floor heating
+  never starves hc1 by day; eco (18-20.5, under that sensor) is what lets the
+  bedroom cool overnight.
 
   Skips in cleaning mode, under the away preset, and when
   input_boolean.heating_auto_control is off.
@@ -72,13 +79,13 @@ variables:
   sp: "{{ state_attr('climate.main_heating', 'temperature') }}"
   comfort_num: "{{ states('number.boiler_room_bosh_junkers_hc1_comfort_setpoint') | float(0) }}"
   eco_num: "{{ states('number.boiler_room_bosh_junkers_hc1_eco_setpoint') | float(0) }}"
-  # Eco is clamped <= 20.5 and comfort >= 21, so the live setpoint alone tells
+  # Eco is clamped <= 20.5 and comfort >= 25, so the live setpoint alone tells
   # the period - no lag window after a write (the old == eco test read
   # "comfort" for a minute after every eco change).
   eco: "{{ is_number(sp) and sp | float < 20.75 }}"
   base_entity: "{{ 'input_number.hc1_eco_base' if eco else 'input_number.hc1_comfort_base' }}"
   base: "{{ states(base_entity) | float(0) }}"
-  low: "{{ 18 if eco else 21 }}"
+  low: "{{ 18 if eco else 25 }}"
   high: "{{ 20.5 if eco else 28 }}"
   # The floor only matters while hc1 regulates against the ground-floor room
   # sensor (roomflowtemp). Weather-compensated (wdc*) hc1 ignores that
@@ -203,7 +210,7 @@ actions:
   # Re-read the bases here: the step above may just have moved one.
   - variables:
       comfort_target: >
-        {{ [28, [21, states('input_number.hc1_comfort_base') | float(21), floor] | max] | min }}
+        {{ [28, [25, states('input_number.hc1_comfort_base') | float(25), floor] | max] | min }}
       eco_target: >
         {{ [20.5, [18, states('input_number.hc1_eco_base') | float(18), floor] | max] | min }}
   - if:
