@@ -1,0 +1,46 @@
+---
+# Office radiator target, in ROOM temperature. The TRV (climate.office_heater)
+# regulates on sensor.office_hygro_temperature, fed in by
+# office_heater_follow_target, so this is what the room is held at.
+#   comfort 23  from 22:00 the evening before a workday until 18:00 on it, and
+#               whenever the office has been in use in the last 60 min
+#   setback 21  otherwise (evenings, nights before days off), and once the
+#               house has been empty for 30 min
+# No setback before a workday (data 2026-11-28..12-03): at night the radiator
+# only holds, it cannot raise the room. Valve fully open all night at -4..-8 °C
+# outside: office 22.0-23.0 at 22:00 -> 21.0-22.2 at 07:30. Valve shut on the
+# TRV's own 21 (12-02/03 night): 19.8 at 07:30. Every workday also dips
+# 0.4-0.8 °C 06:00-07:30 with the valve open (coincides with the 06:00 floor
+# boost); the room recovers by 09:00. "Tomorrow is a workday" is Mon-Fri only
+# (the workday sensor covers today), so a holiday eve just stays warm.
+sensor:
+  - name: office_heat_target
+    unique_id: office_heat_target
+    device_class: temperature
+    unit_of_measurement: "°C"
+    state: >
+      {% set p = states.binary_sensor.presence_someone_at_home %}
+      {% set house_empty = p is not none and p.state == 'off'
+                           and now() - p.last_changed >= timedelta(minutes=30) %}
+      {% set o = states.binary_sensor.office_occupancy %}
+      {% set used = o is not none and (o.state == 'on'
+                    or now() - o.last_changed < timedelta(minutes=60)) %}
+      {% set work = (is_state('binary_sensor.workday_sensor', 'on')
+                     and now() < today_at('18:00'))
+                    or (now() >= today_at('22:00')
+                        and (now() + timedelta(days=1)).weekday() < 5) %}
+      {{ 21 if house_empty else (23 if work or used else 21) }}
+    attributes:
+      slot: >
+        {% set p = states.binary_sensor.presence_someone_at_home %}
+        {% set house_empty = p is not none and p.state == 'off'
+                             and now() - p.last_changed >= timedelta(minutes=30) %}
+        {% set o = states.binary_sensor.office_occupancy %}
+        {% set used = o is not none and (o.state == 'on'
+                      or now() - o.last_changed < timedelta(minutes=60)) %}
+        {% set work = (is_state('binary_sensor.workday_sensor', 'on')
+                       and now() < today_at('18:00'))
+                      or (now() >= today_at('22:00')
+                          and (now() + timedelta(days=1)).weekday() < 5) %}
+        {% if house_empty %}house_empty{% elif work %}workday
+        {% elif used %}in_use{% else %}setback{% endif %}

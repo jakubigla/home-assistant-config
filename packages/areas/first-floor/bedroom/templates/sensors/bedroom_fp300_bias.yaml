@@ -1,0 +1,30 @@
+---
+# Learned offset of the bedroom FP300 temperature over the hygro, used by
+# sensor.bedroom_temperature when the hygro is silent. The FP300 runs warm by
+# a seasonally drifting amount: +1.3 °C summer 2026, +3.5..4 °C in
+# Nov-Dec 2026 (heating season). A fixed -1.3 made the fallback read ~2.5 °C
+# too warm, and the wall-heater loop stepped hc1 down on it (2026-12-03 06:07
+# and 13:07). Re-learned on every hygro temperature report: exponential
+# average, 0.2 weight per report (~hourly, so roughly a 5 h memory).
+# Trigger-based, so it keeps its value across restarts.
+trigger:
+  - trigger: state
+    entity_id: sensor.bedroom_hygro_temperature
+sensor:
+  - name: bedroom_fp300_bias
+    unique_id: bedroom_fp300_bias
+    unit_of_measurement: "°C"
+    state_class: measurement
+    state: >
+      {% set hy = states('sensor.bedroom_hygro_temperature') %}
+      {% set fp = states('sensor.bedroom_fp300_temperature') %}
+      {% set prev = this.state if this is defined and this.state is defined else none %}
+      {% if is_number(hy) and is_number(fp) %}
+        {% set sample = fp | float - hy | float %}
+        {{ (sample if not is_number(prev)
+            else prev | float * 0.8 + sample * 0.2) | round(2) }}
+      {% elif is_number(prev) %}
+        {{ prev }}
+      {% else %}
+        3.5
+      {% endif %}

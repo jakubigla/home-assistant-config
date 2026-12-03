@@ -5,42 +5,45 @@ sensor:
     device_class: temperature
     unit_of_measurement: "°C"
     state_class: measurement
-    # Overlay: the single seam every bedroom AC automation reads. Blends the
-    # accurate battery hygro (Zigbee) with a bias-corrected FP300 (Matter)
-    # fallback so control keeps working when the hygro goes silent-stale.
-    #   - hygro when its last report is < 2.5 h old. Since 2026-11-30 the
-    #     hygro is a SONOFF SNZB-02D: reports on a 0.2 °C step or ~hourly,
-    #     observed gaps up to 2 h. last_reported (not last_updated) so a
-    #     repeated identical reading still counts as fresh.
-    #   - else fp300 - 1.3  (measured mean bias vs the previous Aqara T1,
-    #     141 paired samples 2026-06-27..07-02; not re-measured for the SNZB)
+    # Overlay: the single seam every bedroom AC automation and the wall-heater
+    # loop read. The accurate battery hygro (Zigbee), with a bias-corrected
+    # FP300 (Matter) fallback for when the hygro goes silent.
+    #   - hygro while the DEVICE has been heard from in the last 6 h. Since
+    #     2026-11-30 it is a SONOFF SNZB-02D: it sends temperature only on a
+    #     0.2 °C change, so a steady room means no temperature report for
+    #     hours (2026-12-03: none 08:46-16:48 while humidity still reported).
+    #     Freshness is the newest of the temperature and humidity reports;
+    #     the largest combined gap seen 11-30..12-03 was 5.4 h.
+    #   - else fp300 - sensor.bedroom_fp300_bias (learned offset, drifts
+    #     +1.3 summer to ~+3.8 °C in the heating season; 3.5 if unknown).
     state: >
-      {% set src = states.sensor.bedroom_hygro_temperature %}
+      {% set t = states.sensor.bedroom_hygro_temperature %}
+      {% set h = states.sensor.bedroom_hygro_humidity %}
+      {% set heard = [t.last_reported if t is not none else none,
+                      h.last_reported if h is not none else none]
+                     | reject('none') | list %}
+      {% set age = (now() - heard | max).total_seconds() if heard else 999999 %}
       {% set hy = states('sensor.bedroom_hygro_temperature') %}
-      {% set age = (now() - src.last_reported).total_seconds()
-                   if src is not none else 999999 %}
       {% set fp = states('sensor.bedroom_fp300_temperature') %}
-      {% set hy_ok = hy not in ['unknown', 'unavailable', 'none'] and age < 9000 %}
-      {% if hy_ok %}
+      {% set bias = states('sensor.bedroom_fp300_bias') | float(3.5) %}
+      {% if is_number(hy) and age < 21600 %}
         {{ hy | float }}
-      {% elif fp not in ['unknown', 'unavailable', 'none'] %}
-        {{ (fp | float - 1.3) | round(1) }}
+      {% elif is_number(fp) %}
+        {{ (fp | float - bias) | round(1) }}
       {% else %}
         unavailable
       {% endif %}
     availability: >
-      {% set src = states.sensor.bedroom_hygro_temperature %}
-      {% set hy = states('sensor.bedroom_hygro_temperature') %}
-      {% set age = (now() - src.last_reported).total_seconds()
-                   if src is not none else 999999 %}
-      {% set fp = states('sensor.bedroom_fp300_temperature') %}
-      {% set hy_ok = hy not in ['unknown', 'unavailable', 'none'] and age < 9000 %}
-      {{ hy_ok or fp not in ['unknown', 'unavailable', 'none'] }}
+      {{ is_number(states('sensor.bedroom_hygro_temperature'))
+         or is_number(states('sensor.bedroom_fp300_temperature')) }}
     attributes:
       source: >
-        {% set src = states.sensor.bedroom_hygro_temperature %}
-        {% set hy = states('sensor.bedroom_hygro_temperature') %}
-        {% set age = (now() - src.last_reported).total_seconds()
-                     if src is not none else 999999 %}
-        {% set hy_ok = hy not in ['unknown', 'unavailable', 'none'] and age < 9000 %}
-        {% if hy_ok %}hygro{% else %}fp300_fallback{% endif %}
+        {% set t = states.sensor.bedroom_hygro_temperature %}
+        {% set h = states.sensor.bedroom_hygro_humidity %}
+        {% set heard = [t.last_reported if t is not none else none,
+                        h.last_reported if h is not none else none]
+                       | reject('none') | list %}
+        {% set age = (now() - heard | max).total_seconds() if heard else 999999 %}
+        {% set fresh = is_number(states('sensor.bedroom_hygro_temperature'))
+                       and age < 21600 %}
+        {{ 'hygro' if fresh else 'fp300_fallback' }}

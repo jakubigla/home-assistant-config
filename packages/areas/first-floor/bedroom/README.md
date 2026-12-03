@@ -87,7 +87,7 @@ The AC (`climate.bedroom`) auto-cools the room before bedtime **and through the 
 
 The on-check is a **level, not an edge**: it arms at 21:00 and re-checks every 15 minutes all night, so a room that is *already* hot still triggers (a plain `numeric_state` crossing trigger goes silently dead in a heat wave -- see the `numeric-state-trigger-edge-not-level` knowledge leaf).
 
-Temperature is read through an **overlay sensor** (`sensor.bedroom_temperature`) that mirrors a chosen physical source (currently `sensor.bedroom_fp300_temperature`, the FP300 presence-sensor ambient reading). To change which physical sensor drives cooling, edit the one source line in the overlay template -- the automations never reference the raw sensor.
+Temperature is read through an **overlay sensor** (`sensor.bedroom_temperature`) that reads the SONOFF SNZB-02D hygro (`sensor.bedroom_hygro_temperature`) while the device has reported anything (temperature or humidity) in the last 6 h, and otherwise falls back to the FP300 minus a learned offset (`sensor.bedroom_fp300_bias`, re-learned on every hygro report; the FP300 runs +1.3 °C warm in summer, ~+3.8 °C in the heating season). The automations never reference the raw sensors.
 
 The on-automation skips when the AC is `unavailable` (e.g. off-season) and won't re-issue if already cooling. The off-automation and safety timeout only act while the AC is in `cool` mode, so they never fight a manual heat/fan session.
 
@@ -157,7 +157,7 @@ Both presses set the manual override (so presence stops driving the lights); the
 - **Wardrobe 30-second vs 30-minute off**: short delay for automation-triggered on, long safety delay for manually-triggered on (detected by checking `last_changed` age)
 - **`bedroom_presence` is gone**: the whole-room presence sensor was lost in an FP2 reconfig and is not coming back. All references to `binary_sensor.bedroom_presence` have been removed -- the presence off-branch and the vacancy timeout now key off `binary_sensor.bedroom_entrance_presence` (the live FP2 entrance zone), and the humidifier occupied fan-cap is hardcoded unoccupied (always uses the vacant fan caps). The other gone zoned/bed-side sensors (`bedroom_walking_area_presence`, `presence_sensor_bedroom_jakub_side`, `presence_sensor_bedroom_sona_side`) were also removed.
 - **`bedroom_is_dark` reads in-room lux from the FP300**: sources `sensor.bedroom_illuminance` ("Bedroom Sensor Illuminance", the FP300 multi-sensor's lux channel). Outdoor darkness (`binary_sensor.outdoor_is_dark`) short-circuits to dark; otherwise a hysteresis threshold applies -- claims dark below 7 lx, releases at or above 10 lx (anti-flicker). Matches the living-room/kitchen `is_dark` pattern. (Earlier this mirrored outdoor darkness only, as a stand-in while the room had no lux source.)
-- **AC cooldown reads the overlay, not the raw sensor**: all three AC automations key off `sensor.bedroom_temperature`, which mirrors `sensor.bedroom_fp300_temperature`. Swap the source in `templates/sensors/bedroom_temperature.yaml` -- never point automations at a physical temp sensor directly. Most bedroom `*_device_temperature` entities are Zigbee chip temps that run hot (38--42 °C) and are NOT valid room-ambient readings.
+- **AC cooldown reads the overlay, not the raw sensor**: all three AC automations key off `sensor.bedroom_temperature`, (hygro, bias-corrected FP300 fallback). Change the sources in `templates/sensors/bedroom_temperature.yaml` -- never point automations at a physical temp sensor directly. Most bedroom `*_device_temperature` entities are Zigbee chip temps that run hot (38--42 °C) and are NOT valid room-ambient readings.
 - **AC off uses `below: 25.05`**: `numeric_state below` is strict (`<`), so 25.05 makes a 25.0 reading trigger the off while 25.1+ does not -- this implements "at or below 25 °C". This room floors around 24.5 °C even cooling flat out, so 25.0 is the reachable off-point (the old 23.1 never fired).
 - **AC auto-on covers 21:00 through wake-up**: the evening window (21:00--23:00) unions with `binary_sensor.sleeping_time`. Outside that (daytime) the room can sit hot with no auto-on -- turn it on manually. The on-threshold is tunable via `input_number.bedroom_ac_night_threshold` (min 25.5 -- going lower would collapse the hysteresis against the fixed 25.0 off-point and cause rapid cycling).
 - **AC fan is forced to `quiet`** ("mute" in the Tuya app) on every auto-on, sent last -- the Tuya unit drops fan/setpoint commands sent before cool mode is active.
@@ -170,7 +170,7 @@ While `input_boolean.cleaning_mode` is on (misc package, phone Home toggle, auto
 
 **Lights:** `light.bedroom` (master group), `light.bedroom_bed` (Jakub + Sona bedside), `light.bedroom_non_bed` (LEDs power + main + reflectors), `light.bedroom_leds_with_power`, `light.bedroom_reflectors_with_power`, `light.bedroom_sona_with_power`, `light.bed_stripe`, `light.bedroom_wardrobe`
 **Ensuite lights:** `light.ensuite_bathroom` (all -- the OFF target), `light.ensuite_bathroom_main` (6 ceiling bulbs -- the ON target), `light.ensuite_bathroom_main_power` (relay, hard power feed -- never turned off). `light.ensuite_bathroom_main_with_power` exists but is retired from automations.
-**Sensors:** `binary_sensor.bedroom_is_dark`, `binary_sensor.ensuite_bathroom_is_dark`, `binary_sensor.ensuite_bathroom_occupancy` (mirrors the occupancy latch), `sensor.bedroom_humidifier_target_speed`, `sensor.bedroom_temperature` (AC overlay -- mirrors the chosen physical temp source)
+**Sensors:** `binary_sensor.bedroom_is_dark`, `binary_sensor.ensuite_bathroom_is_dark`, `binary_sensor.ensuite_bathroom_occupancy` (mirrors the occupancy latch), `sensor.bedroom_humidifier_target_speed`, `sensor.bedroom_temperature` (overlay -- hygro with FP300 fallback), `sensor.bedroom_fp300_bias` (learned FP300 offset)
 **Climate:** `climate.bedroom` (AC unit -- evening + night cooldown to 23 °C, quiet fan)
 **State:** `input_boolean.bedroom_movie_mode`, `input_boolean.bedroom_humidification_active`, `input_boolean.ensuite_occupied` (ensuite occupancy latch), `input_boolean.ensuite_manual_override` (ensuite wall-switch override), `input_number.bedroom_ac_night_threshold` (AC auto-on threshold, default 26 °C), `input_select.bedroom_leds_color`, `input_select.sona_dial_rotation_target`
 
@@ -187,7 +187,7 @@ While `input_boolean.cleaning_mode` is on (misc package, phone Home toggle, auto
 - `binary_sensor.bedroom_wardrobe_occupancy` -- wardrobe occupancy sensor
 - `cover.bedroom` -- bedroom window covers
 - `climate.bedroom` -- bedroom AC unit (evening + night cooldown target)
-- `sensor.bedroom_fp300_temperature` -- FP300 presence-sensor ambient temp (current source behind the AC overlay)
+- `sensor.bedroom_fp300_temperature` -- FP300 presence-sensor ambient temp (fallback behind the overlay, corrected by `sensor.bedroom_fp300_bias`)
 - `humidifier.bedroom` -- bedroom humidifier device
 - `fan.bedroom_humidifier` -- humidifier fan entity
 - `light.bedroom_humidifier_display` -- humidifier display backlight
@@ -234,4 +234,5 @@ While `input_boolean.cleaning_mode` is on (misc package, phone Home toggle, auto
 | `templates/binary_sensors/ensuite_bathroom_is_dark.yaml` | Ensuite darkness with hysteresis (10/15 lux) |
 | `templates/binary_sensors/ensuite_bathroom_occupancy.yaml` | Ensuite occupancy: mirrors `input_boolean.ensuite_occupied` latch |
 | `templates/sensors/bedroom_humidifier_target_speed.yaml` | Proportional fan speed based on humidity gap, presence, time |
-| `templates/sensors/bedroom_temperature.yaml` | AC overlay sensor -- mirrors the chosen physical temp source |
+| `templates/sensors/bedroom_temperature.yaml` | Overlay sensor -- hygro, bias-corrected FP300 fallback |
+| `templates/sensors/bedroom_fp300_bias.yaml` | Learned FP300-over-hygro offset for the fallback |
