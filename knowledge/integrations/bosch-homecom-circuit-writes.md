@@ -11,6 +11,7 @@ on_symptom:
   - "set the hc1 comfort setpoint but climate.main_heating still shows the old value"
   - "Referenced entities select.boiler_room_bosh_junkers_hc1_control_type are missing or not currently available"
   - "bedroom cold, supply temperature low although the wall heaters are set above the bedroom target"
+  - "bedroom too hot at night although the hc1 eco setpoint is low; supply flat ~48 °C"
 ---
 
 Bosch/Junkers ground-source heat pump, custom `bosch_homecom` (K40 gateway, cloud-polled). Two
@@ -28,12 +29,19 @@ floor + first-floor bathroom (`climate.floor_heating`).
 - **Set hc1 with `number.boiler_room_bosh_junkers_hc1_comfort_setpoint` / `_eco_setpoint`.**
   These are the stored program levels (comfort 19.5–30, eco 5–25.5, step 0.5) and work in `auto`.
   `climate.main_heating` shows the new value about 60 s later, after the next poll.
-- **hc1 is `wdcoptimized` (weather-compensated) since 2026-11-22; `roomflowtemp` starves it.**
-  In `roomflowtemp` hc1 regulates against the Bosch room sensor on the ground floor, which sits
-  22.5–24.6 °C (boost overshoot): supply stayed 27–39 °C whenever the hc1 setpoint was below that
-  reading, 44–49 °C above it. Both climates still report that one sensor as
+- **Keep hc1 on `roomflowtemp`, with comfort 25–28 and eco 18–20.5 (since 2026-12-03).** hc1
+  regulates against the Bosch room sensor on the ground floor (22.5–24.6 °C). A setpoint below that
+  reading gives 27–39 °C supply (no upstairs heat); above it, 44–49 °C. Keeping comfort above the
+  sensor stops the floor heating starving hc1 by day (the heating engineer's advice). Eco below
+  the sensor lets the bedroom cool at night (it has no TRV and shares hc1 with the office): supply
+  went from 46 to 42.6 °C within 8 min of the switch. Both climates report that one sensor as
   `current_temperature`, so it is never an upstairs or bedroom reading.
   `boiler_room_wall_heaters_follow_bedroom` trims hc1 from `sensor.bedroom_temperature`.
+- **Don't use `wdcoptimized` for hc1: there the setpoint does not move the supply.** From
+  2026-11-22 to 2026-12-03 supply stayed at about 48 °C day and night, eco 18 included, with the
+  compressor at its 10% minimum, and the bedroom overheated at night.
+  `number.boiler_room_bosh_junkers_hc1_max_flow_temperature` (normally 75) is no lever either: a
+  cap of 42 moved supply only from 46.3 to 46.0 °C in 6 min.
 - **hc1 tune entities (control type, max flow, ...) are built only if the device reported them
   writeable at integration setup.** A leftover state can linger while the entity is not live:
   `select_option` returns 200, logs `Referenced entities ... are missing or not currently
