@@ -42,7 +42,7 @@ input_number:
   hc1_comfort_base:
     name: Wall Heaters Comfort Base
     min: 25
-    max: 28
+    max: 30
     step: 0.5
     unit_of_measurement: "°C"
     icon: mdi:radiator
