@@ -13,6 +13,13 @@ description: >-
   sensor and name the things we genuinely don't want paged about: phones,
   tablets, watches, laptops, and the EV (all self-evident to their owner,
   and the EV's charge level is not a fault).
+
+  Also lists battery devices that have gone OFFLINE (unavailable for over
+  an hour). A battery that dies outright stops reporting, so its sensor goes
+  unavailable instead of dropping below 20% — the laundry P1 motion sensor
+  sat dead from 17 Oct to Dec 2026 unnoticed that way. The offline sweep
+  ignores the `excluded` list (that is for false % readings, not for a
+  device that has stopped talking).
 id: 8f3b1c4e-2a7d-4e91-b6f0-d9c8a3e5f712
 
 mode: single
@@ -34,6 +41,14 @@ variables:
     - _state_of_charge        # EV (i4 M50) charge/target/predicted
     - i4_m50_                 # any other EV battery channel
     - _watch_battery          # watch, when it isn't a _battery_level
+    - galaxy_tab_             # wall tablet (Fully Kiosk names it _battery)
+  # Devices that are offline by design, so "unavailable" isn't a dead battery:
+  offline_excluded_patterns:
+    # Tuya scene buttons only talk when pressed; Z2M marks them unavailable
+    # after 25 h idle.
+    - scene_switch            # bedroom_scene_switch, scene_switch_sona
+    - jakub_switch
+    - mower_                  # mower is off/stored all winter
   low_batteries: >-
     {% set ns = namespace(out=[]) %}
     {% for s in states.sensor
@@ -45,14 +60,28 @@ variables:
       {% set ns.out = ns.out + [s.name ~ ' (' ~ s.state ~ '%)'] %}
     {% endfor %}
     {{ ns.out }}
+  offline_batteries: >-
+    {% set ns = namespace(out=[]) %}
+    {% for s in states.sensor
+       if s.attributes.device_class | default('') == 'battery'
+       and not ((excluded_patterns + offline_excluded_patterns)
+                | select('in', s.entity_id) | list | count > 0)
+       and s.state == 'unavailable'
+       and (now() - s.last_changed).total_seconds() > 3600 %}
+      {% set ns.out = ns.out + [s.name] %}
+    {% endfor %}
+    {{ ns.out }}
 
 condition:
   - condition: template
-    value_template: "{{ low_batteries | count > 0 }}"
+    value_template: "{{ (low_batteries + offline_batteries) | count > 0 }}"
 
 action:
   - action: persistent_notification.create
     data:
       title: "Low Battery"
       notification_id: low_battery_alert
-      message: "{{ low_batteries | join(', ') }}"
+      message: >-
+        {% if low_batteries %}Low: {{ low_batteries | join(', ') }}
+        {% endif %}{% if offline_batteries %}Offline (battery likely dead):
+        {{ offline_batteries | join(', ') }}{% endif %}

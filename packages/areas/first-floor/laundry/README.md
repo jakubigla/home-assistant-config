@@ -15,6 +15,8 @@ When the occupancy sensor detects movement or the door opens, the light turns on
 
 As a safety net, if the occupancy sensor reports no movement for five consecutive minutes, the light turns off regardless of door state. This catches cases where someone leaves the room without closing the door. The automation runs in `restart` mode, so each new trigger event resets any pending timeout.
 
+That safety net needs a working motion sensor: an `unavailable` sensor never goes on→off, so the 5-minute timeout never fires. As a second net, if the light has been on for 15 minutes **and** the motion sensor is `unavailable`/`unknown`, the light turns off. With a healthy sensor this branch does nothing.
+
 ### Appliance Finish Notifications
 
 The washer and dryer each get an independent push-notification subscription controlled from the Appliances dashboard. For each appliance, you pick a **mode** (`off`, `one_cycle`, or `always`) and a **recipient** (`sona`, `jakub`, or `both`).
@@ -32,6 +34,7 @@ The **Set both** dashboard shortcut calls `script.set_both_laundry_notify` with 
 ## Gotchas
 
 - **Door close always turns off the light.** There is no check for whether someone is still inside. If you close the door while in the room, the light goes off. This works because the laundry room door is typically only closed from outside.
+- **A dead motion sensor used to keep the light on for hours.** The Aqara P1 (2× CR2450) went silent on 2026-10-17; with the door left open the light stayed on 8–18 h at a time until the door was closed. The 15-minute offline fallback caps that now, and the daily low-battery alert lists battery devices that have gone offline.
 - **No darkness check.** The light turns on any time occupancy or door events fire, even during the day. This is intentional -- the laundry room has no windows.
 - **The safety timeout is 5 minutes**, which is relatively short. If you are in the room with the door open and stay very still (e.g., sorting laundry on a table), the light may turn off. Any subsequent movement re-triggers it immediately.
 - **`one_cycle` is sticky until the next finish.** If you set it and then open/close the door, nothing resets it -- only an actual `on→off` transition on the power sensor clears it. If the washer was already off when you flipped the mode, the automation will only fire on the next complete cycle.
