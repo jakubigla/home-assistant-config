@@ -24,12 +24,6 @@ sections:
         use_light_color: true
         layout: horizontal
       - type: custom:mushroom-light-card
-        entity: light.living_room_leds
-        name: LEDs
-        show_brightness_control: true
-        use_light_color: true
-        layout: horizontal
-      - type: custom:mushroom-light-card
         entity: light.living_room_tv_up
         name: TV Up
         show_brightness_control: true
