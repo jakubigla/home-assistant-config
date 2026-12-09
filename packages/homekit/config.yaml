@@ -70,7 +70,7 @@ homekit:
 
       # Private Bathroom
       - light.ensuite_bathroom_mirror
-      - light.ensuite_lights_leds
+      - light.ensuite_bathroom_switch_right
       - light.ensuite_bathroom_main
 
       - vacuum.ground_floor
@@ -239,7 +239,7 @@ homekit:
 
     light.ensuite_bathroom_mirror:
       name: Mirror
-    light.ensuite_lights_leds:
+    light.ensuite_bathroom_switch_right:
       name: LEDs
     light.ensuite_bathroom_main:
       name: Main
