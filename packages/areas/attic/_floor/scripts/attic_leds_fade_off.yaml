@@ -9,6 +9,10 @@ attic_leds_fade_off:
     next ambient turn-on flashed full and then dimmed (gym windows: 80% ->
     10%). Leaving them at 1% makes every turn-on fade up from dark. Lights
     that are already off are never touched (turn_on would switch them on).
+    The off is sent twice, 3 s apart: a strip still mid-fade can confirm the
+    first off and stay lit (gym furniture LEDs, 2026-12-08: Z2M reported OFF
+    at 19:53, strip stayed on until a manual off at 20:24). Z2M state is the
+    command ack, not the strip's real state, so HA can't detect the miss.
   mode: parallel
   max: 10
   fields:
@@ -36,3 +40,16 @@ attic_leds_fade_off:
     - action: light.turn_off
       target:
         entity_id: "{{ lit }}"
+    # Second off for strips that dropped the first one. Only lights still off
+    # in HA - one turned back on meanwhile (someone walked in) is left alone.
+    - delay:
+        seconds: 3
+    - variables:
+        still_off: "{{ lit | select('is_state', 'off') | list }}"
+    - if:
+        - condition: template
+          value_template: "{{ still_off | count > 0 }}"
+      then:
+        - action: light.turn_off
+          target:
+            entity_id: "{{ still_off }}"
