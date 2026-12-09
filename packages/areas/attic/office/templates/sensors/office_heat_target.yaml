@@ -1,8 +1,8 @@
 ---
 # Office heating FLOOR, in ROOM temperature: the office should not go below
-# this. office_heater_follow_target sends floor + 0.5 to the TRV (which
-# regulates on sensor.office_hygro_temperature) with a 0.2 °C band, so the
-# room sits ~22.6-23.1 °C for a 22.5 floor.
+# this. office_heater_follow_target sends the floor itself to the TRV
+# (which regulates on sensor.office_hygro_temperature) with a 0.2 °C band,
+# so the room sits ~22.3-22.7 °C for a 22.5 floor.
 #   22.5  Sunday 12:00 -> Friday 18:00 (workdays and the evenings/nights
 #         before them), and whenever the office has been in use in the last
 #         60 min
