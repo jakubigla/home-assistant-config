@@ -15,7 +15,8 @@ variables:
   excluded_lights:
     - light.living_room_himidifier_display
     - light.connectivity_kit_ledbox
-    - light.ap_ground_floor_led
+    # Status LED of the UniFi "AP Ground Floor" (U6-LR); was ap_ground_floor_led.
+    - light.u6_lr_led
     - light.stairway
   lights_to_kill: >
     {% set ns = namespace(items=[]) %}
