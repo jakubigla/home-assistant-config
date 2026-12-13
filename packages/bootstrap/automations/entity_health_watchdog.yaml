@@ -4,8 +4,8 @@ id: entity_health_watchdog
 description: >-
   Daily 10:00 report of silently-broken pieces: sentinel entities for
   integrations that have failed quietly before (Bosch HomeCom, Music
-  Assistant, UniFi Protect camera, Tuya valves, Satel, Landroid, kitchen
-  wall tablet), plus any automation or script that failed to set up
+  Assistant, UniFi Protect camera, Tuya valves, Satel, Landroid, Compit HRV,
+  kitchen wall tablet), plus any automation or script that failed to set up
   (state unavailable).
 
 mode: single
@@ -25,6 +25,10 @@ variables:
     - alarm_control_panel.main
     - lawn_mower.mower
     - weather.forecast_home
+    # Compit HRV (cloud). From 2026-11-26 it reported `unknown` with no
+    # fan_mode for 17+ days while sensor.hrv_ventilation_gear kept updating,
+    # which silently disabled fan.hrv_ventilation and the ventilation arbiter.
+    - climate.hrv
     # Kitchen wall tablet (Fully Kiosk). Stays available while the screen is
     # off; goes unavailable only when the tablet/app is dead. 2026-10-28 it
     # drained 100% -> 0% off its charger and sat dead 4+ days unnoticed,
