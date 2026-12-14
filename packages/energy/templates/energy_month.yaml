@@ -10,10 +10,9 @@ sensor:
     # month. Without last_reset, state_class total records that drop as
     # negative consumption (Oct -3.8 kWh, Nov -9.1 kWh at the 1st in the
     # 12-month bar chart). last_reset = start of current month = new cycle.
-    attributes:
-      last_reset: >
-        {{ now().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-           .isoformat() }}
+    last_reset: >
+      {{ now().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+         .isoformat() }}
     state: >
       {% set sources = [
         'sensor.ensuite_bathroom_energy_this_month',
