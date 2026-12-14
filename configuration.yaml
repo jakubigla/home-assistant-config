@@ -38,7 +38,9 @@ homeassistant:
 
 # Lovelace dashboard configuration
 lovelace:
-  mode: yaml
+  # resource_mode, not the removed top-level `mode`: without it HA falls back to
+  # storage mode and ignores the resources list below.
+  resource_mode: yaml
   resources:
     - url: /local/community/lovelace-mushroom/mushroom.js
       type: module
