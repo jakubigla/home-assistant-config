@@ -2,6 +2,11 @@
 
 Home Assistant configuration for a smart home in Poland. Modular, package-based.
 
+## Communication
+
+- Be concise: facts, numbers, decision. No narration, no repeated context, no long caveats.
+- Prefer a short table or bullets over prose. One recommendation, one line of why.
+
 ## Interacting with Home Assistant
 
 Escalation order when querying or controlling HA:
