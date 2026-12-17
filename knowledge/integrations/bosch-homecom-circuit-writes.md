@@ -1,10 +1,11 @@
 ---
-summary: "Bosch heat pump: hc2 setpoint writes 404 in auto (use manual); hc1 via comfort/eco numbers, ground-floor sensor."
+summary: "Bosch K40: hc2 writes 404 in auto (use manual); away preset 404s; hc1 via comfort/eco numbers (eco < comfort)."
 before_action:
   - About to change the floor-heating (hc2) setpoint from an automation, script or dashboard card
   - About to change the wall-heater (hc1) setpoint or schedule from Home Assistant
   - About to use climate.main_heating or climate.floor_heating current_temperature as a room reading
   - About to change select.boiler_room_bosh_junkers_hc1_control_type or another hc1 tune entity
+  - About to use the Bosch away preset (climate.set_preset_mode away) for an empty house
 on_symptom:
   - "Write to https://pointt-api.bosch-thermotechnology.com/.../heatingCircuits/hc2/manualRoomSetpoint was refused: 404"
   - "floor heating setpoint changed from HA reverts at 06:09 / 08:09 / 23:09"
@@ -12,9 +13,13 @@ on_symptom:
   - "Referenced entities select.boiler_room_bosh_junkers_hc1_control_type are missing or not currently available"
   - "bedroom cold, supply temperature low although the wall heaters are set above the bedroom target"
   - "bedroom too hot at night although the hc1 eco setpoint is low; supply flat ~48 °C"
+  - "resource/system/awayMode/enabled was refused: 404"
+  - "Endpoint /resource/system/awayMode/enabled returned 500"
+  - "number.set_value hc1 comfort/eco rejected: value out of range (min/max)"
 ---
 
-Bosch/Junkers ground-source heat pump, custom `bosch_homecom` (K40 gateway, cloud-polled). Two
+Bosch/Junkers gas boiler (CW400 controller; "compressor"/"brine" entity names are misleading),
+custom `bosch_homecom` (K40 gateway, cloud-polled). Two
 circuits: hc1 = wall heaters upstairs (`climate.main_heating`), hc2 = floor heating, whole ground
 floor + first-floor bathroom (`climate.floor_heating`).
 
@@ -29,7 +34,8 @@ floor + first-floor bathroom (`climate.floor_heating`).
 - **Set hc1 with `number.boiler_room_bosh_junkers_hc1_comfort_setpoint` / `_eco_setpoint`.**
   These are the stored program levels (comfort 19.5–30, eco 5–25.5, step 0.5) and work in `auto`.
   `climate.main_heating` shows the new value about 60 s later, after the next poll.
-- **Keep hc1 on `roomflowtemp`, with comfort 25–28 and eco 18–20.5 (since 2026-12-03).** hc1
+- **Keep hc1 on `roomflowtemp`, with comfort 25–30 (23 at ≥ 3 °C outside, since 2026-12-17) and
+  eco 18–20.5 (since 2026-12-03).** hc1
   regulates against the Bosch room sensor on the ground floor (22.5–24.6 °C). A setpoint below that
   reading gives 27–39 °C supply (no upstairs heat); above it, 44–49 °C. Keeping comfort above the
   sensor stops the floor heating starving hc1 by day (the heating engineer's advice). Eco below
@@ -50,5 +56,12 @@ floor + first-floor bathroom (`climate.floor_heating`).
 - **A number write shows up in state only after the next poll (~60 s).** A second automation run
   right after `number.set_value` still sees the old value: compare against the intended target,
   not "did it change".
-- **The away preset is one device-wide flag** (`async_put_away_mode`). Setting it on either climate
-  sets it for both.
+- **The away preset does not work on this K40 — don't use it.** `climate.set_preset_mode: away` →
+  `async_put_away_mode` → PUT `/system/awayMode/enabled` is refused with 404 (reads of it 500 now
+  and then); the automation errors and both circuits keep their schedule (2026-12-11: house empty
+  13:50→03:27, hc1 stayed at 28). Away is HA-side: `binary_sensor.heating_away` lowers
+  `floor_heating_target` and the wall-heater loop's hc1 levels.
+- **The Bosch keeps hc1 eco < comfort; the numbers' min/max move with it.** Comfort min = eco + 0.5,
+  eco max = comfort − 0.5, and HA validates against the attributes from the last poll (~60 s). Write
+  in an order that stays valid at every step (comfort down to 21 is fine with eco ≤ 20.5; to go
+  lower, write eco down first and wait for the poll).
