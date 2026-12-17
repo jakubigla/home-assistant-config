@@ -55,6 +55,15 @@ description: >
   the moment someone is home. Replaces the Bosch away preset, which the K40
   refuses with 404.
 
+  Evening setback (2026-12-17): from 21:30 hc1 comfort is 21 - under the
+  ground-floor sensor, so the radiators stop - instead of running full heat
+  (~56 C supply) until the Bosch's own 23:00 eco switch. The bedroom is often
+  in use from 21:00-22:00 and gains heat after bedtime even with the heating
+  off (week of 12-10: 22.1 -> 23.7 by midnight), so the extra 1.5 h only
+  overheated it. Skipped while the office (also on hc1) has been in use within
+  the last 10 min, and in party mode. The day level is restored at 23:30, when
+  the Bosch is already on eco, so it never shows up live before 06:00.
+
   Skips in cleaning mode and when input_boolean.heating_auto_control is off.
 id: 5a37949d-bb1e-414c-939f-bcdfe37a9500
 
@@ -91,6 +100,22 @@ triggers:
       - "on"
       - "off"
     id: apply
+  # Evening setback window and its office exception.
+  - trigger: time
+    at:
+      - "21:30:00"
+      - "23:30:00"
+    id: apply
+  - trigger: state
+    entity_id: binary_sensor.office_occupancy
+    to: "on"
+    id: apply
+  - trigger: state
+    entity_id: binary_sensor.office_occupancy
+    to: "off"
+    for:
+      minutes: 10
+    id: apply
   - trigger: homeassistant
     event: start
     id: apply
@@ -111,6 +136,13 @@ variables:
   comfort_min: "{{ 23 if is_number(outdoor) and outdoor | float >= 3 else 25 }}"
   low: "{{ 18 if eco else comfort_min }}"
   away: "{{ is_state('binary_sensor.heating_away', 'on') }}"
+  # 21:30-23:30, office empty 10 min, no party. See the description.
+  evening: >
+    {% set o = states.binary_sensor.office_occupancy %}
+    {{ today_at('21:30') <= now() and now() < today_at('23:30')
+       and (o is none or (o.state != 'on'
+            and now() - o.last_changed >= timedelta(minutes=10)))
+       and is_state('input_boolean.party_mode', 'off') }}
   high: "{{ 20.5 if eco else 30 }}"
   # The floor only matters while hc1 regulates against the ground-floor room
   # sensor (roomflowtemp). Weather-compensated (wdc*) hc1 ignores that
@@ -153,13 +185,20 @@ conditions:
          and state_attr('climate.main_heating', 'preset_mode') != 'away' }}
 
 actions:
-  # --- Whole house empty: away levels, bases untouched ---
+  # --- Setback (house empty, or the evening window): bases untouched ---
+  # Comfort 21 is under the ground-floor sensor, so no wall-heater demand.
   # Comfort first: the Bosch keeps eco below comfort, so comfort 21 is valid
   # while eco is still up to 20.5, and eco 18 is valid under any comfort.
+  # Eco goes to 18 when away; in the evening it keeps its normal level, so
+  # the 23:00 floor change still lands it at 19 for the night.
   - if:
       - condition: template
-        value_template: "{{ away }}"
+        value_template: "{{ away or evening }}"
     then:
+      - variables:
+          setback_eco: >
+            {% set b = states('input_number.hc1_eco_base') | float(18) %}
+            {{ 18 if away else [20.5, [18, b, floor] | max] | min }}
       - if:
           - condition: template
             value_template: "{{ comfort_num != 21 }}"
@@ -171,14 +210,14 @@ actions:
               value: 21
       - if:
           - condition: template
-            value_template: "{{ eco_num != 18 }}"
+            value_template: "{{ eco_num != setback_eco | float }}"
         then:
           - action: number.set_value
             target:
               entity_id: number.boiler_room_bosh_junkers_hc1_eco_setpoint
             data:
-              value: 18
-      - stop: House empty - hc1 on away levels
+              value: "{{ setback_eco }}"
+      - stop: hc1 setback (house empty or evening)
 
   # --- Manual change on the Bosch side: adopt it, never overwrite ---
   - if:
