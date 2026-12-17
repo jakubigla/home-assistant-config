@@ -39,9 +39,11 @@ input_number:
   # ground-floor sensor (22.5-24.6 C), so a day level under it means no heat
   # upstairs at all. The day level sits well above it on purpose (heating
   # engineer's advice); the bedroom's lever is the night (eco) level.
+  # Min 23 since 2026-12-17: at >= 3 C outside the loop may take comfort down
+  # to 23 when the bedroom overheats; below 3 C it enforces 25 itself.
   hc1_comfort_base:
     name: Wall Heaters Comfort Base
-    min: 25
+    min: 23
     max: 30
     step: 0.5
     unit_of_measurement: "°C"

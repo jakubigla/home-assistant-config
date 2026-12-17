@@ -1,0 +1,21 @@
+---
+# Whole-house heating setback: nobody home for 3 h (party mode excepted).
+# HA lowers both circuits itself while this is on - floor_heating_target
+# drops to 19 and the wall-heater loop sends hc1 its away levels.
+#
+# This replaced the Bosch away preset (2026-12-17): on this K40 the cloud
+# refuses PUT /system/awayMode/enabled with 404, so the preset never engaged
+# (2026-12-11: house empty 13:50 -> 03:27, automation errored at 16:50, both
+# circuits ran the normal schedule with hc1 at 28).
+#
+# Driven by now(), so it re-evaluates every minute and needs no timer that a
+# restart would lose. The 3 h rides out errands and phone-tracker blips.
+binary_sensor:
+  - name: heating_away
+    unique_id: heating_away
+    icon: mdi:home-export-outline
+    state: >
+      {% set p = states.binary_sensor.presence_someone_at_home %}
+      {{ p is not none and p.state == 'off'
+         and now() - p.last_changed >= timedelta(hours=3)
+         and is_state('input_boolean.party_mode', 'off') }}

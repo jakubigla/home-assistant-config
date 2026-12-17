@@ -17,7 +17,8 @@
 #                                   been out 30 min (ground floor is empty)
 #   evening  16:00-23:00            22.5 (evenings together in the living room;
 #                                   was 23, lowered 2026-11-24)
-# Whole-house away is handled by the away preset, not here.
+#   away     19 all day while binary_sensor.heating_away is on (nobody home
+#            3 h). Replaces the Bosch away preset, which the K40 refuses (404).
 sensor:
   - name: floor_heating_target
     unique_id: floor_heating_target
@@ -31,7 +32,8 @@ sensor:
       {% set s = states.person.sona %}
       {% set sona_in = s is none or s.state == 'home'
                        or now() - s.last_changed < timedelta(minutes=30) %}
-      {% if now() < boost_start or now() >= today_at('23:00') %}19
+      {% if is_state('binary_sensor.heating_away', 'on') %}19
+      {% elif now() < boost_start or now() >= today_at('23:00') %}19
       {% elif now() < boost_end %}22.5
       {% elif now() < today_at('16:00') %}{{ 22.5 if sona_in else 21 }}
       {% else %}22.5{% endif %}
@@ -43,7 +45,8 @@ sensor:
         {% set s = states.person.sona %}
         {% set sona_in = s is none or s.state == 'home'
                          or now() - s.last_changed < timedelta(minutes=30) %}
-        {% if now() < boost_start or now() >= today_at('23:00') %}night
+        {% if is_state('binary_sensor.heating_away', 'on') %}away
+        {% elif now() < boost_start or now() >= today_at('23:00') %}night
         {% elif now() < boost_end %}boost
         {% elif now() < today_at('16:00') %}{{ 'day' if sona_in else 'day_empty' }}
         {% else %}evening{% endif %}

@@ -8,8 +8,10 @@ description: >
   input_boolean.heating_auto_control is on, HA puts hc2 in manual and owns
   the whole schedule, night setback included. Switching the master off hands
   hc2 back to the Bosch program (auto). A reconcile, not a one-shot: it
-  re-asserts on any drift plus a 10-min safety tick. Skips while the away
-  preset is on (the away automation owns that).
+  re-asserts on any drift plus a 10-min safety tick. Whole-house away is
+  part of the target (sensor.floor_heating_target = 19 while
+  binary_sensor.heating_away is on); the Bosch away preset is not used, the
+  K40 refuses it with 404.
 id: 6406c4af-d3f8-433a-ba56-91464707bf90
 
 mode: queued
