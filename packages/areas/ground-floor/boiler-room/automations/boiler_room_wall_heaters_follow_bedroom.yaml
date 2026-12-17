@@ -5,7 +5,7 @@ description: >
   against its room sensor on the ground floor, so the bedroom is invisible to
   it. What the bedroom needs is kept in two helpers - input_number.
   hc1_comfort_base (day) and hc1_eco_base (night) - and what is sent to the
-  Bosch is max(base, sensor.floor_heating_target), clamped comfort 25-30 /
+  Bosch is max(base, sensor.floor_heating_target), clamped comfort 23/25-30 /
   eco 18-20.5. The floor exists because both circuits regulate against the ONE
   ground-floor sensor that hc2 holds at its own setpoint: an hc1 setpoint
   under it means no wall-heater demand at all.
@@ -40,8 +40,31 @@ description: >
   never starves hc1 by day; eco (18-20.5, under that sensor) is what lets the
   bedroom cool overnight.
 
-  Skips in cleaning mode, under the away preset, and when
-  input_boolean.heating_auto_control is off.
+  2026-12-17: the comfort floor follows the weather. Week of 12-10 the
+  bedroom ran 22.5-23.7 on mild days with the loop pinned at 25 and the boiler
+  at ~56 C supply all day (gas barely tracked outdoor temp). At or above 3 C
+  outside (Bosch outdoor sensor) the comfort level may go down to 23 - still
+  above the floor heating's 22.5, so hc1 keeps some demand - and the loop only
+  walks it there when the bedroom is actually too warm. Below 3 C the floor is
+  25 again (the base is lifted at the next hourly step). The office radiator
+  shares hc1, so no step under 25 while the office is below its own target.
+
+  Whole-house away (binary_sensor.heating_away, nobody home 3 h): hc1 gets
+  comfort 21 / eco 18 - under the ground-floor sensor, so no wall-heater
+  demand - and the bases are left untouched, so the normal levels come back
+  the moment someone is home. Replaces the Bosch away preset, which the K40
+  refuses with 404.
+
+  Evening setback (2026-12-17): from 21:30 hc1 comfort is 21 - under the
+  ground-floor sensor, so the radiators stop - instead of running full heat
+  (~56 C supply) until the Bosch's own 23:00 eco switch. The bedroom is often
+  in use from 21:00-22:00 and gains heat after bedtime even with the heating
+  off (week of 12-10: 22.1 -> 23.7 by midnight), so the extra 1.5 h only
+  overheated it. Skipped while the office (also on hc1) has been in use within
+  the last 10 min, and in party mode. The day level is restored at 23:30, when
+  the Bosch is already on eco, so it never shows up live before 06:00.
+
+  Skips in cleaning mode and when input_boolean.heating_auto_control is off.
 id: 5a37949d-bb1e-414c-939f-bcdfe37a9500
 
 mode: queued
@@ -71,6 +94,28 @@ triggers:
   - trigger: state
     entity_id: select.boiler_room_bosh_junkers_hc1_control_type
     id: apply
+  - trigger: state
+    entity_id: binary_sensor.heating_away
+    to:
+      - "on"
+      - "off"
+    id: apply
+  # Evening setback window and its office exception.
+  - trigger: time
+    at:
+      - "21:30:00"
+      - "23:30:00"
+    id: apply
+  - trigger: state
+    entity_id: binary_sensor.office_occupancy
+    to: "on"
+    id: apply
+  - trigger: state
+    entity_id: binary_sensor.office_occupancy
+    to: "off"
+    for:
+      minutes: 10
+    id: apply
   - trigger: homeassistant
     event: start
     id: apply
@@ -79,13 +124,25 @@ variables:
   sp: "{{ state_attr('climate.main_heating', 'temperature') }}"
   comfort_num: "{{ states('number.boiler_room_bosh_junkers_hc1_comfort_setpoint') | float(0) }}"
   eco_num: "{{ states('number.boiler_room_bosh_junkers_hc1_eco_setpoint') | float(0) }}"
-  # Eco is clamped <= 20.5 and comfort >= 25, so the live setpoint alone tells
-  # the period - no lag window after a write (the old == eco test read
+  # Eco is clamped <= 20.5 and comfort >= 21 (21 away, else 23 or 25), so
+  # the live setpoint alone tells the period - no lag window after a write (the old == eco test read
   # "comfort" for a minute after every eco change).
   eco: "{{ is_number(sp) and sp | float < 20.75 }}"
   base_entity: "{{ 'input_number.hc1_eco_base' if eco else 'input_number.hc1_comfort_base' }}"
   base: "{{ states(base_entity) | float(0) }}"
-  low: "{{ 18 if eco else 25 }}"
+  # Mild weather lets the comfort level go down to 23 (an unknown outdoor
+  # reading counts as cold). See the description.
+  outdoor: "{{ states('sensor.bosh_junkers_outdoor_temp_sensor') }}"
+  comfort_min: "{{ 23 if is_number(outdoor) and outdoor | float >= 3 else 25 }}"
+  low: "{{ 18 if eco else comfort_min }}"
+  away: "{{ is_state('binary_sensor.heating_away', 'on') }}"
+  # 21:30-23:30, office empty 10 min, no party. See the description.
+  evening: >
+    {% set o = states.binary_sensor.office_occupancy %}
+    {{ today_at('21:30') <= now() and now() < today_at('23:30')
+       and (o is none or (o.state != 'on'
+            and now() - o.last_changed >= timedelta(minutes=10)))
+       and is_state('input_boolean.party_mode', 'off') }}
   high: "{{ 20.5 if eco else 30 }}"
   # The floor only matters while hc1 regulates against the ground-floor room
   # sensor (roomflowtemp). Weather-compensated (wdc*) hc1 ignores that
@@ -128,6 +185,40 @@ conditions:
          and state_attr('climate.main_heating', 'preset_mode') != 'away' }}
 
 actions:
+  # --- Setback (house empty, or the evening window): bases untouched ---
+  # Comfort 21 is under the ground-floor sensor, so no wall-heater demand.
+  # Comfort first: the Bosch keeps eco below comfort, so comfort 21 is valid
+  # while eco is still up to 20.5, and eco 18 is valid under any comfort.
+  # Eco goes to 18 when away; in the evening it keeps its normal level, so
+  # the 23:00 floor change still lands it at 19 for the night.
+  - if:
+      - condition: template
+        value_template: "{{ away or evening }}"
+    then:
+      - variables:
+          setback_eco: >
+            {% set b = states('input_number.hc1_eco_base') | float(18) %}
+            {{ 18 if away else [20.5, [18, b, floor] | max] | min }}
+      - if:
+          - condition: template
+            value_template: "{{ comfort_num != 21 }}"
+        then:
+          - action: number.set_value
+            target:
+              entity_id: number.boiler_room_bosh_junkers_hc1_comfort_setpoint
+            data:
+              value: 21
+      - if:
+          - condition: template
+            value_template: "{{ eco_num != setback_eco | float }}"
+        then:
+          - action: number.set_value
+            target:
+              entity_id: number.boiler_room_bosh_junkers_hc1_eco_setpoint
+            data:
+              value: "{{ setback_eco }}"
+      - stop: hc1 setback (house empty or evening)
+
   # --- Manual change on the Bosch side: adopt it, never overwrite ---
   - if:
       - condition: template
@@ -183,11 +274,19 @@ actions:
             {% else %}0{% endif %}
           # Anti-windup: no upward step while the floor holds hc1 above the base.
           up_blocked: "{{ direction | int == 1 and floor > base }}"
+          # The office radiator is on hc1 too: never take comfort under 25
+          # (the mild-weather range) while the office is below its target.
+          office: "{{ states('sensor.office_hygro_temperature') }}"
+          office_target: "{{ states('sensor.office_heat_target') }}"
+          down_blocked: >
+            {{ direction | int == -1 and not eco and base - 0.5 < 25
+               and (not is_number(office) or not is_number(office_target)
+                    or office | float < office_target | float) }}
           step: >
             {{ 1.0 if is_number(room) and is_number(target)
                       and (target | float - room | float) | abs > 1 else 0.5 }}
           new_base: >
-            {% set d = 0 if up_blocked else direction | int %}
+            {% set d = 0 if up_blocked or down_blocked else direction | int %}
             {{ [high, [low, base + d * step | float] | max] | min }}
       - if:
           - condition: template
@@ -210,7 +309,8 @@ actions:
   # Re-read the bases here: the step above may just have moved one.
   - variables:
       comfort_target: >
-        {{ [30, [25, states('input_number.hc1_comfort_base') | float(25), floor] | max] | min }}
+        {% set b = states('input_number.hc1_comfort_base') | float(25) %}
+        {{ [30, [comfort_min | float, b, floor] | max] | min }}
       eco_target: >
         {{ [20.5, [18, states('input_number.hc1_eco_base') | float(18), floor] | max] | min }}
   - if:
