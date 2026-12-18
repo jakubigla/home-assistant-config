@@ -9,7 +9,7 @@
 
 ### Lighting and Presence
 
-The kitchen LED strip (`light.kitchen_led`) is the only light managed by automation. When presence is detected and the room is dark, the LED turns on automatically. Once presence clears, the automation waits until both sensors have read clear for 30 seconds before switching it off -- giving you time to walk back in without a flicker. On Home Assistant restart or automation reload, the automation re-evaluates the current state so lights stay consistent.
+The kitchen LED strip (`light.kitchen_led`) is the only light managed by automation. When presence is detected and the room is dark, the LED turns on automatically. Once presence clears, the automation waits until the kitchen zone has read clear for 30 seconds before switching it off -- giving you time to walk back in without a flicker. On Home Assistant restart or automation reload, the automation re-evaluates the current state so lights stay consistent.
 
 Only the LED strip participates in presence automation. The other lights in the group (glass case, main, island) are left to manual control.
 
