@@ -18,7 +18,7 @@ furniture:
 sensors:
   # presence sensor, bottom-right (covers from the entry/peninsula end)
   - {id: presence, type: mmwave, room: kitchen, x: 2.2, y: 3.6, label: presence}
-  # wall tablet near the entry — kitchen_island_presence (FP2 zone 4) covers it
+  # wall tablet near the entry — no own zone since the FP2 swap (2026-12-18)
   - {id: dashboard, type: mmwave, room: kitchen, x: 2.3, y: 3.1, label: tablet}
 lights:
   # under-cabinet LED strip along the left counter (light.kitchen_led)
