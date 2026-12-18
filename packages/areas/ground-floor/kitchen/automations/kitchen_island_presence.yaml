@@ -19,14 +19,13 @@ trigger:
     entity_id: binary_sensor.kitchen_island_presence
     from: "off"
     to: "on"
-  # 60s off-debounce: people sit still at the island (eating), longer than
-  # the kitchen's 30s, which is tuned for standing at the counter.
+  # Off-debounce 30s - same hard cap as the kitchen LED (user, 2026-12-18).
   - platform: state
     entity_id: binary_sensor.kitchen_island_presence
     from: "on"
     to: "off"
     for:
-      seconds: 60
+      seconds: 30
 conditions:
   # Cleaning mode: cleaners are in; no automatic changes.
   - condition: state
