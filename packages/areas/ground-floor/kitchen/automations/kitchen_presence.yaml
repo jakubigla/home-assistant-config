@@ -15,17 +15,18 @@ trigger:
     event_type: automation_reloaded
     id: sync
   # Both sensors fire the light instantly — no on-edge debounce.
-  # dashboard_presence (tablet proximity, near the entry) is the EARLY WARNING:
-  # it typically leads kitchen_presence by 1-2s and sometimes by 25-60s, so it
-  # lights the room before you walk in. Its pulses are short by nature (median
-  # 2s, 52/59 under 5s) and a short pulse does NOT mean a false trigger, so a
-  # `for:` here would swallow the signal rather than filter noise.
+  # Kitchen FP2 (F1C5, 2026-12-18): zone 2 = kitchen_presence, zone 4 =
+  # kitchen_island_presence. The island zone (near the entry + wall tablet)
+  # replaced the old dashboard_presence zone as the EARLY WARNING: it lights the
+  # room before you walk in. Old-sensor data: entry pulses are short by nature
+  # (median 2s, 52/59 under 5s) and a short pulse does NOT mean a false trigger,
+  # so a `for:` here would swallow the signal rather than filter noise.
   # The cost of a false trigger is a brief light when someone walks past; the
   # off-debounce below cleans that up on its own.
   - platform: state
     entity_id:
       - binary_sensor.kitchen_presence
-      - binary_sensor.dashboard_presence
+      - binary_sensor.kitchen_island_presence
     from: "off"
     to: "on"
   # Off-debounce 30s - HARD CAP, never longer (user, 2026-11-22; was 15s,
@@ -35,7 +36,7 @@ trigger:
   - platform: state
     entity_id:
       - binary_sensor.kitchen_presence
-      - binary_sensor.dashboard_presence
+      - binary_sensor.kitchen_island_presence
     from: "on"
     to: "off"
     for:
@@ -65,7 +66,7 @@ action:
                 entity_id: binary_sensor.kitchen_presence
                 state: "on"
               - condition: state
-                entity_id: binary_sensor.dashboard_presence
+                entity_id: binary_sensor.kitchen_island_presence
                 state: "on"
           - condition: state
             entity_id: binary_sensor.kitchen_is_dark
@@ -82,7 +83,7 @@ action:
             entity_id: binary_sensor.kitchen_presence
             state: "off"
           - condition: state
-            entity_id: binary_sensor.dashboard_presence
+            entity_id: binary_sensor.kitchen_island_presence
             state: "off"
           # Both sensors must have been clear for the whole debounce, not just
           # the one that triggered: otherwise sensor A's timer can expire the
@@ -102,7 +103,7 @@ action:
                     for:
                       seconds: 30
                   - condition: state
-                    entity_id: binary_sensor.dashboard_presence
+                    entity_id: binary_sensor.kitchen_island_presence
                     state: "off"
                     for:
                       seconds: 30

@@ -8,13 +8,13 @@ max_exceeded: silent
 
 trigger:
   - platform: state
-    entity_id: binary_sensor.dashboard_presence
+    entity_id: binary_sensor.kitchen_island_presence
     from: "off"
     to: "on"
     id: presence_on
   - platform: state
     entity_id:
-      - binary_sensor.dashboard_presence
+      - binary_sensor.kitchen_island_presence
       - binary_sensor.kitchen_presence
     to: "off"
     id: presence_off
@@ -43,7 +43,7 @@ action:
           - condition: trigger
             id: presence_off
           - condition: state
-            entity_id: binary_sensor.dashboard_presence
+            entity_id: binary_sensor.kitchen_island_presence
             state: "off"
           - condition: state
             entity_id: binary_sensor.kitchen_presence
