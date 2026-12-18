@@ -77,6 +77,8 @@ sections:
             name: Living Room (mmWave)
           - entity: binary_sensor.kitchen_presence
             name: Kitchen
+          - entity: binary_sensor.kitchen_island_presence
+            name: Kitchen Island
           - entity: binary_sensor.stairway_presence
             name: Hall / Stairway
           - entity: binary_sensor.ground_floor_stairs_presence

@@ -1,0 +1,66 @@
+---
+alias: Kitchen island presence
+description: Turn on the island light when someone is at the kitchen island
+id: 6c1f2e84-93a7-4b0d-a5e2-1d7f4c8b9a30
+
+mode: restart
+max_exceeded: silent
+
+trigger:
+  # Sync on restart/reload: turn-off only, never turn-on (see action below)
+  - trigger: homeassistant
+    event: start
+    id: sync
+  - trigger: event
+    event_type: automation_reloaded
+    id: sync
+  # Kitchen FP2 (F1C5) zone 4 — the island.
+  - platform: state
+    entity_id: binary_sensor.kitchen_island_presence
+    from: "off"
+    to: "on"
+  # Off-debounce 30s - same hard cap as the kitchen LED (user, 2026-12-18).
+  - platform: state
+    entity_id: binary_sensor.kitchen_island_presence
+    from: "on"
+    to: "off"
+    for:
+      seconds: 30
+conditions:
+  # Cleaning mode: cleaners are in; no automatic changes.
+  - condition: state
+    entity_id: input_boolean.cleaning_mode
+    state: "off"
+  # Party mode: guests must not be interrupted by this automation.
+  - condition: state
+    entity_id: input_boolean.party_mode
+    state: "off"
+action:
+  - choose:
+      # Not on sync: a restart/reload must never turn lights ON by itself.
+      - conditions:
+          - condition: not
+            conditions:
+              - condition: trigger
+                id: sync
+          - condition: state
+            entity_id: binary_sensor.kitchen_island_presence
+            state: "on"
+          - condition: state
+            entity_id: binary_sensor.kitchen_is_dark
+            state: "on"
+        sequence:
+          - alias: "Turn on the island light"
+            service: light.turn_on
+            target:
+              entity_id: light.kitchen_island
+
+      - conditions:
+          - condition: state
+            entity_id: binary_sensor.kitchen_island_presence
+            state: "off"
+        sequence:
+          - alias: "Turn off the island light"
+            service: light.turn_off
+            target:
+              entity_id: light.kitchen_island
