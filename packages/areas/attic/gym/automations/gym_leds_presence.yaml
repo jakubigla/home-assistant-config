@@ -6,9 +6,9 @@ description: >
   and light map: script.attic_led_theme_apply).
   - gym occupied (FP2) -> full look
   - gym empty but attic hall occupied (FP300) -> same theme, dim ambient
-  - both empty (gym 30 s, hall 1 min) -> all off
+  - both empty (gym 2 min, hall 1 min) -> all off
   The ceiling light light.attic_gym (manual-only, never turned on here) goes
-  off 30 s after the gym empties, even when the hall keeps the LEDs ambient.
+  off 2 min after the gym empties, even when the hall keeps the LEDs ambient.
   Changing the theme re-applies it live to the lights that are on. LEDs are
   only ever turned off on a present -> absent transition, never on HA
   start/reload or any other trigger.
@@ -28,7 +28,7 @@ triggers:
     from: "on"
     to: "off"
     for:
-      seconds: 30
+      minutes: 2
     id: gym_vacant
   - trigger: state
     entity_id: binary_sensor.attic_occupancy
@@ -69,8 +69,11 @@ variables:
       {{ 'full' if dark and t in ['gym_on', 'dark'] else 'hold' }}
     {% elif hall %}
       {{ 'ambient' if dark and t in ['gym_vacant', 'hall_on', 'dark'] else 'hold' }}
-    {% elif t in ['gym_vacant', 'hall_vacant'] %}
+    {% elif t == 'gym_vacant' %}
       off
+    {% elif t == 'hall_vacant' %}
+      {# Gym empty < 2 min: wait, gym_vacant turns the lights off. #}
+      {{ 'off' if now() - states.binary_sensor.gym_occupancy.last_changed >= timedelta(minutes=2) else 'hold' }}
     {% else %}
       hold
     {% endif %}
@@ -81,7 +84,7 @@ conditions:
     entity_id: input_boolean.cleaning_mode
     state: "off"
 actions:
-  # Ceiling light follows the gym itself: off once the gym has been empty 30 s.
+  # Ceiling light follows the gym itself: off once the gym has been empty 2 min.
   - if:
       - condition: trigger
         id: gym_vacant
