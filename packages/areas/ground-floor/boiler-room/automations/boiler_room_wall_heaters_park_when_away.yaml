@@ -1,0 +1,134 @@
+---
+alias: Wall heaters parked while away
+description: >
+  Stops the wall heaters (hc1) for real on a long absence: hc1 goes to MANUAL
+  at 17 °C, and back to AUTO (the Bosch program) when the absence ends.
+
+  Why: while away the wall-heater loop sends hc1 comfort 21 / eco 18. That
+  only means "no heat" while the ground-floor sensor hc1 regulates against
+  reads above 21. On the 2026-12-20 trip it fell under 21 after ~42 h and hc1
+  ran at 56 °C supply every day until 12-26 11:00: 394 kWh in an empty house
+  (the 42 h before: 4 kWh). The levels cannot simply be sent lower - the
+  comfort number's min/max are fixed when bosch_homecom loads (min = eco +
+  0.5 at that moment, 21 today), so HA rejects the write.
+
+  Starts only once the ground floor is under 21.5 °C, so an ordinary day out
+  (which never cools that far) does not touch the mode. The floor heating
+  still holds the ground floor at 19.
+
+  Protection: under 17 °C in the bedroom, or with no bedroom reading, hc1 is
+  handed back and heats on the away levels; parked again from 18 °C.
+
+  input_boolean.wall_heaters_parked marks that HA made the switch, so a manual
+  mode chosen in the Bosch app is left alone. It is cleared only when hc1
+  reads auto AND the 17 °C setpoint is gone - the wall-heater loop, paused
+  until then, would otherwise adopt 17 as a manual change. A reconcile: a
+  refused or lost cloud write is retried every 10 min.
+id: 0d6b8a52-3c0f-4b7e-9f64-6b1f2e8a7c31
+
+mode: single
+max_exceeded: silent
+
+triggers:
+  - trigger: state
+    entity_id: binary_sensor.heating_away
+    to:
+      - "on"
+      - "off"
+  - trigger: state
+    entity_id: input_boolean.heating_auto_control
+    to:
+      - "on"
+      - "off"
+  - trigger: time_pattern
+    minutes: "/10"
+  - trigger: homeassistant
+    event: start
+
+variables:
+  park_setpoint: 17
+  parked: "{{ is_state('input_boolean.wall_heaters_parked', 'on') }}"
+  ground: "{{ state_attr('climate.main_heating', 'current_temperature') }}"
+  bedroom: "{{ states('sensor.bedroom_temperature') }}"
+  want: >
+    {{ is_state('binary_sensor.heating_away', 'on')
+       and is_state('input_boolean.heating_auto_control', 'on')
+       and is_number(bedroom)
+       and bedroom | float >= (17 if parked else 18)
+       and (parked or (is_number(ground) and ground | float < 21.5)) }}
+
+conditions:
+  # Template reload / cloud outage: decide on the next tick, not on a blip.
+  - condition: template
+    value_template: >
+      {{ states('binary_sensor.heating_away') in ['on', 'off']
+         and has_value('select.bosh_junkers_hc1')
+         and has_value('climate.main_heating') }}
+
+actions:
+  - choose:
+      - conditions:
+          - condition: template
+            value_template: >
+              {{ want
+                 and (parked or is_state('select.bosh_junkers_hc1', 'auto'))
+                 and not (is_state('select.bosh_junkers_hc1', 'manual')
+                          and state_attr('climate.main_heating', 'temperature')
+                              | float(0) == park_setpoint) }}
+        sequence:
+          - action: input_boolean.turn_on
+            target:
+              entity_id: input_boolean.wall_heaters_parked
+          - if:
+              - condition: not
+                conditions:
+                  - condition: state
+                    entity_id: select.bosh_junkers_hc1
+                    state: manual
+            then:
+              - action: select.select_option
+                target:
+                  entity_id: select.bosh_junkers_hc1
+                data:
+                  option: manual
+              # In auto, set_temperature writes a temporary override instead:
+              # wait until the poll confirms manual.
+              - wait_template: "{{ is_state('select.bosh_junkers_hc1', 'manual') }}"
+                timeout:
+                  minutes: 3
+                continue_on_timeout: false
+              - delay:
+                  seconds: 20
+          - action: climate.set_temperature
+            target:
+              entity_id: climate.main_heating
+            data:
+              temperature: "{{ park_setpoint }}"
+
+      - conditions:
+          - condition: template
+            value_template: "{{ parked and not want }}"
+        sequence:
+          - if:
+              - condition: not
+                conditions:
+                  - condition: state
+                    entity_id: select.bosh_junkers_hc1
+                    state: auto
+            then:
+              - action: select.select_option
+                target:
+                  entity_id: select.bosh_junkers_hc1
+                data:
+                  option: auto
+          - wait_template: >
+              {{ is_state('select.bosh_junkers_hc1', 'auto')
+                 and is_number(state_attr('climate.main_heating', 'temperature'))
+                 and state_attr('climate.main_heating', 'temperature') | float
+                     != park_setpoint }}
+            timeout:
+              minutes: 5
+            continue_on_timeout: false
+          - action: input_boolean.turn_off
+            target:
+              entity_id: input_boolean.wall_heaters_parked

@@ -2,8 +2,7 @@
 # Debounced "bedroom is off target" flags for the wall-heater loop. The house
 # is slow (hours), so a reading has to stay outside the ±0.3 °C deadband for a
 # while before the loop moves hc1. The longer delay on "too cold" rides out
-# airing: a window open for an hour costs at most one +0.5 step, which the
-# "too warm" side walks back once the room recovers.
+# short airing; for a longer one binary_sensor.bedroom_airing blocks the step.
 binary_sensor:
   - name: bedroom_too_cold
     unique_id: bedroom_too_cold
