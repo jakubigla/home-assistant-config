@@ -1,0 +1,50 @@
+---
+# Trigger-based on purpose: state and last_reset are written in ONE update.
+# As a normal template sensor they updated separately at midnight on the 1st:
+# the meters reset (sum -> 0) just before last_reset moved, so statistics booked
+# the drop as negative consumption (Oct -9.26, Nov -8.88 kWh in the month bars).
+triggers:
+  - trigger: state
+    entity_id: &meters
+      - sensor.ensuite_bathroom_energy_this_month
+      - sensor.kitchen_leds_energy_this_month
+      - sensor.standing_lamp_energy_this_month
+      - sensor.porch_energy_this_month
+      - sensor.bathroom_energy_this_month
+      - sensor.kitchen_island_energy_this_month
+      - sensor.boiler_room_energy_this_month
+      - sensor.laundry_energy_this_month
+      - sensor.bedroom_reflectors_energy_this_month
+      - sensor.bedroom_sona_energy_this_month
+      - sensor.washer_energy_this_month
+      - sensor.tumble_dryer_energy_this_month
+  - trigger: time
+    at: "00:00:00"
+  - trigger: homeassistant
+    event: start
+  - trigger: event
+    event_type: event_template_reloaded
+variables:
+  meters: *meters
+sensor:
+  - name: energy_tracked_month_kwh
+    unique_id: energy_tracked_month_kwh
+    unit_of_measurement: kWh
+    device_class: energy
+    state_class: total
+    icon: mdi:lightning-bolt
+    last_reset: >
+      {{ now().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+         .isoformat() }}
+    # The 12 meters reset one by one. Skip any that still holds last month's
+    # total, so the first update of the month is already 0.
+    state: >
+      {% set month = now().replace(day=1, hour=0, minute=0, second=0, microsecond=0) %}
+      {% set ns = namespace(kwh=0) %}
+      {% for m in meters %}
+        {% set reset = as_datetime(state_attr(m, 'last_reset'), none) %}
+        {% if reset and reset >= month %}
+          {% set ns.kwh = ns.kwh + states(m) | float(0) %}
+        {% endif %}
+      {% endfor %}
+      {{ ns.kwh | round(2) }}

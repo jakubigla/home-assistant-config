@@ -17,7 +17,7 @@ input_number:
 
 utility_meter:
   sypialnia_lazienka_energy_monthly:
-    source: sensor.sypialnia_lazienka_energy
+    source: sensor.ensuite_bathroom_switch_energy
     name: Ensuite Bathroom Energy (this month)
     cycle: monthly
   kuchnia_ledy_energy_monthly:

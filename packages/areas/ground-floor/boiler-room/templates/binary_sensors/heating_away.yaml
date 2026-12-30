@@ -8,6 +8,13 @@
 # (2026-12-11: house empty 13:50 -> 03:27, automation errored at 16:50, both
 # circuits ran the normal schedule with hc1 at 28).
 #
+# Trips (input_datetime.heating_away_until, 2026-12-20): before that moment
+# an empty house is away at once, no 3 h wait. From it, away is held off for
+# 12 h - the house is still empty, so without the hold the 3 h rule would
+# keep the setback on until someone walks in to a cold house. The screed
+# needs ~4-5 h to bring the ground floor back from 19. Someone home always
+# wins: the setback only ever applies to an empty house.
+#
 # Driven by now(), so it re-evaluates every minute and needs no timer that a
 # restart would lose. The 3 h rides out errands and phone-tracker blips.
 binary_sensor:
@@ -16,6 +23,23 @@ binary_sensor:
     icon: mdi:home-export-outline
     state: >
       {% set p = states.binary_sensor.presence_someone_at_home %}
+      {% set u = state_attr('input_datetime.heating_away_until', 'timestamp') %}
+      {% set t = now().timestamp() %}
+      {% set trip = is_number(u) and t < u | float %}
+      {% set warmup = is_number(u) and u | float <= t
+                      and t < u | float + 12 * 3600 %}
       {{ p is not none and p.state == 'off'
-         and now() - p.last_changed >= timedelta(hours=3)
-         and is_state('input_boolean.party_mode', 'off') }}
+         and is_state('input_boolean.party_mode', 'off')
+         and (trip or (not warmup
+                       and now() - p.last_changed >= timedelta(hours=3))) }}
+    attributes:
+      reason: >
+        {% set p = states.binary_sensor.presence_someone_at_home %}
+        {% set u = state_attr('input_datetime.heating_away_until', 'timestamp') %}
+        {% set t = now().timestamp() %}
+        {% if p is none or p.state != 'off' %}someone_home
+        {% elif is_state('input_boolean.party_mode', 'on') %}party
+        {% elif is_number(u) and t < u | float %}trip
+        {% elif is_number(u) and t < u | float + 12 * 3600 %}warmup
+        {% elif now() - p.last_changed >= timedelta(hours=3) %}empty_3h
+        {% else %}empty_short{% endif %}
