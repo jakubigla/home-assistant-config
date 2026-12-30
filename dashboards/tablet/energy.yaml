@@ -455,7 +455,7 @@ sections:
           columns: full
         title: Live power (W)
         entities:
-          - entity: sensor.sypialnia_lazienka_power
+          - entity: sensor.ensuite_bathroom_switch_power
             name: Ensuite Bathroom
           - entity: sensor.kuchnia_ledy_power
             name: Kitchen LEDs
