@@ -1,6 +1,7 @@
 ---
 automation: !include_dir_list automations
 template: !include_dir_list templates
+script: !include_dir_merge_named scripts
 
 input_boolean:
   # Set by the office heat hold so it only ever turns off an AC run it
@@ -13,3 +14,33 @@ input_boolean:
   office_ac_heat_paused:
     name: Office AC heat hold paused
     icon: mdi:radiator-off
+
+input_number:
+  # The office_heat_target last sent to the TRV. The follow automation writes
+  # only when the target differs from this, so a setpoint turned by hand
+  # survives reloads and restarts. No `initial:` - state must persist.
+  office_heater_applied_target:
+    name: Office heater applied target
+    icon: mdi:thermometer-check
+    min: 5
+    max: 30
+    step: 0.5
+    unit_of_measurement: "°C"
+    mode: box
+  # TRV setpoint to put back when a walking session ends.
+  office_heater_resume_setpoint:
+    name: Office heater resume setpoint
+    icon: mdi:thermometer-chevron-up
+    min: 5
+    max: 30
+    step: 0.5
+    unit_of_measurement: "°C"
+    mode: box
+
+timer:
+  # Walking on the treadmill: AC fan on, radiator shut (office_walking_mode).
+  office_walking:
+    name: Office walking
+    icon: mdi:walk
+    duration: "00:30:00"
+    restore: true

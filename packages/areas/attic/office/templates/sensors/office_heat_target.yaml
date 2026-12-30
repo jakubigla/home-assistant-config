@@ -1,21 +1,23 @@
 ---
 # Office heating FLOOR, in ROOM temperature: the office should not go below
 # this. office_heater_follow_target sends the floor itself to the TRV
-# (which regulates on sensor.office_hygro_temperature) with a 0.2 °C band,
-# so the room sits ~22.3-22.7 °C for a 22.5 floor.
-#   22.5  Sunday 12:00 -> Friday 18:00 (workdays and the evenings/nights
-#         before them), and whenever the office has been in use in the last
-#         60 min
-#   21    Friday 18:00 -> Sunday 12:00 (days off), and once the house has
-#         been empty for 30 min
-# Why no weekday setback at all (data 2026-11-28..12-03): at night the
-# radiator only holds, it cannot raise the room. Valve fully open all night
-# at -4..-8 °C outside: 22.0-23.0 at 22:00 -> 21.0-22.2 at 07:30; valve shut
-# (TRV left at its own 21, 12-02/03): 19.8 at 07:30. An evening setback loses
-# ~1 °C by 22:00 (12-02: 22.2 -> 21.2 in 3 h) that the night never wins back.
-# Sunday 12:00 gives the recovery from a weekend setback daylight hours (from
-# 19.8 it took ~6 h to reach 22). Skipping the weekday setback costs ~0.1-0.2 kWh
-# of heat a night (estimate), i.e. a few groszy of electricity.
+# (which regulates on sensor.office_hygro_temperature) with a 0.2 °C band.
+#   warm      22.5  18:00 -> 09:00 before/into a workday, so the room goes
+#                   into the night warm and the morning starts cosy
+#   day       21.5  09:00-18:00 on workdays and Sunday from 12:00, and
+#                   whenever the office is in use in those hours
+#   in_use    22.5  office used in the last 60 min, outside 09:00-18:00
+#   setback   21    days off (Friday 18:00 -> Sunday 12:00), office unused
+#   house_empty 21  nobody home for 30 min
+# Why the day drop (2026-12-30): 22.5 all day put the room at 22.8 and the
+# desk, 0.5 m from the radiator, at 26-27.5 - too hot for the walking pad.
+# With the valve shut the room lost 1.2 °C in 2 h (12-28, mild day), so 09:00
+# gives ~22 by 10:30.
+# Why warm again from 18:00: at night the radiator only holds, it cannot raise
+# the room (boiler supply is off ~23:00-06:00). Valve open all night at
+# -4..-8 °C outside: 22.0-23.0 at 22:00 -> 21.0-22.2 at 07:30; valve shut:
+# 19.8. From 21.2 it took 1.5 h to reach 22.5 (12-28), so 18:00 is early
+# enough before the 21:30 evening setback of the boiler circuit.
 # "Tomorrow is a workday" is Mon-Fri only (the workday sensor covers today),
 # so a holiday eve just stays warm.
 sensor:
@@ -30,11 +32,20 @@ sensor:
       {% set o = states.binary_sensor.office_occupancy %}
       {% set used = o is not none and (o.state == 'on'
                     or now() - o.last_changed < timedelta(minutes=60)) %}
-      {% set work = (is_state('binary_sensor.workday_sensor', 'on')
-                     and now() < today_at('18:00'))
-                    or (now() >= today_at('12:00')
-                        and (now() + timedelta(days=1)).weekday() < 5) %}
-      {{ 21 if house_empty else (22.5 if work or used else 21) }}
+      {% set workday = is_state('binary_sensor.workday_sensor', 'on') %}
+      {% set work_tomorrow = (now() + timedelta(days=1)).weekday() < 5 %}
+      {% set daytime = today_at('09:00') <= now() < today_at('18:00') %}
+      {% if house_empty %}{% set slot = 'house_empty' %}
+      {% elif daytime and (workday or used
+                           or (work_tomorrow and now() >= today_at('12:00'))) %}
+        {% set slot = 'day' %}
+      {% elif not daytime and ((workday and now() < today_at('09:00'))
+                               or (work_tomorrow and now() >= today_at('18:00'))) %}
+        {% set slot = 'warm' %}
+      {% elif used and not daytime %}{% set slot = 'in_use' %}
+      {% else %}{% set slot = 'setback' %}{% endif %}
+      {{ {'house_empty': 21, 'day': 21.5, 'warm': 22.5,
+          'in_use': 22.5}.get(slot, 21) }}
     attributes:
       slot: >
         {% set p = states.binary_sensor.presence_someone_at_home %}
@@ -43,9 +54,16 @@ sensor:
         {% set o = states.binary_sensor.office_occupancy %}
         {% set used = o is not none and (o.state == 'on'
                       or now() - o.last_changed < timedelta(minutes=60)) %}
-        {% set work = (is_state('binary_sensor.workday_sensor', 'on')
-                       and now() < today_at('18:00'))
-                      or (now() >= today_at('12:00')
-                          and (now() + timedelta(days=1)).weekday() < 5) %}
-        {% if house_empty %}house_empty{% elif work %}workday
-        {% elif used %}in_use{% else %}setback{% endif %}
+        {% set workday = is_state('binary_sensor.workday_sensor', 'on') %}
+        {% set work_tomorrow = (now() + timedelta(days=1)).weekday() < 5 %}
+        {% set daytime = today_at('09:00') <= now() < today_at('18:00') %}
+        {% if house_empty %}{% set slot = 'house_empty' %}
+        {% elif daytime and (workday or used
+                             or (work_tomorrow and now() >= today_at('12:00'))) %}
+          {% set slot = 'day' %}
+        {% elif not daytime and ((workday and now() < today_at('09:00'))
+                                 or (work_tomorrow and now() >= today_at('18:00'))) %}
+          {% set slot = 'warm' %}
+        {% elif used and not daytime %}{% set slot = 'in_use' %}
+        {% else %}{% set slot = 'setback' %}{% endif %}
+        {{ slot }}
