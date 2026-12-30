@@ -2,10 +2,16 @@
 binary_sensor:
   - name: gym_presence
     device_class: occupancy
-    # Someone in the gym: the FP2 zone OR the FP300. The FP2 alone loses a
-    # person mid-workout - on 2026-12-27 15:03-16:49 it dropped to "off" for
-    # 232-425 s four times while the FP300 stayed "on" the whole session
-    # (and went off ~40 s after the room emptied). Either sensor is enough.
+    # Someone in the gym. The FP2 zone decides; the FP300 only bridges FP2
+    # dropouts, for at most 10 min after the FP2 last saw someone.
+    # - FP2 alone loses a person mid-workout: gaps up to 7.1 min on 2026-12-27.
+    # - FP300 alone reports ghosts in the empty gym (53 min on 2026-12-29,
+    #   and again on 2026-12-30, even at the lowest sensitivity), so it must
+    #   never start presence (this.state) nor hold it without a limit.
     state: >
-      {{ ['binary_sensor.gym_occupancy', 'binary_sensor.gym_occupancy2']
-         | select('is_state', 'on') | list | count > 0 }}
+      {% set fp2 = states.binary_sensor.gym_occupancy %}
+      {{ is_state('binary_sensor.gym_occupancy', 'on')
+         or (this.state == 'on'
+             and is_state('binary_sensor.gym_occupancy2', 'on')
+             and fp2 is not none
+             and now() - fp2.last_changed < timedelta(minutes=10)) }}
