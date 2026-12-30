@@ -61,7 +61,11 @@ floor + first-floor bathroom (`climate.floor_heating`).
   and then); the automation errors and both circuits keep their schedule (2026-12-11: house empty
   13:50→03:27, hc1 stayed at 28). Away is HA-side: `binary_sensor.heating_away` lowers
   `floor_heating_target` and the wall-heater loop's hc1 levels.
-- **The Bosch keeps hc1 eco < comfort; the numbers' min/max move with it.** Comfort min = eco + 0.5,
-  eco max = comfort − 0.5, and HA validates against the attributes from the last poll (~60 s). Write
-  in an order that stays valid at every step (comfort down to 21 is fine with eco ≤ 20.5; to go
-  lower, write eco down first and wait for the poll).
+- **hc1 comfort/eco number min/max are frozen when `bosch_homecom` loads.** The Bosch keeps eco <
+  comfort, so at that moment comfort min = eco + 0.5 and eco max = comfort − 0.5; later polls update
+  the value, not the range (`BoschComK40HcTuneNumber`). A write outside it is rejected by HA. Only a
+  config-entry reload refreshes it.
+- **To stop hc1 for days use manual mode + a low setpoint, not a low comfort level.** Comfort 21 is
+  "no heat" only while the ground-floor sensor is above 21 (2026-12-22: under it after 42 h away,
+  394 kWh in an empty house). `select.bosh_junkers_hc1` = `manual`, wait for the poll, then
+  `climate.set_temperature`; `auto` restores the program (both writes accepted 2026-12-30).
