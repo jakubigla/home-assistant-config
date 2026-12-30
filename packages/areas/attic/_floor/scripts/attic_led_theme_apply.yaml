@@ -115,7 +115,7 @@ attic_led_theme_apply:
         rooms:
           office:
             main:
-              {light: light.attic_office_leds, z2m: office_leds, slot: primary, pink_slot: secondary, full: 20, ambient: 20, settled: 100, settled_kelvin: 5000}
+              {light: light.attic_office_leds, z2m: office_leds, slot: primary, pink_slot: secondary, full: 20, ambient: 20, settled: 100, settled_kelvin: 3000}
             windows:
               {light: light.office_windows_leds, z2m: office_windows_leds, slot: secondary, pink_slot: accent, full: 80, ambient: 10, settled: 50}
             furniture:
