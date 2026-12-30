@@ -24,6 +24,11 @@ attic_light_apply_one:
     - variables:
         from_off: "{{ prefade | bool(true) and is_state(light, 'off') }}"
         use_z2m: "{{ from_off and (z2m | default('')) | length > 0 }}"
+        colour_to_white: >-
+          {{ (z2m | default('')) | length > 0
+             and colour_data.color_temp_kelvin is defined
+             and is_state(light, 'on')
+             and state_attr(light, 'color_mode') != 'color_temp' }}
     - choose:
         # Tuya LED controllers (TS0505B) come back on in WHITE mode and only
         # then switch colour, a visible white flash. Instead: with
@@ -59,6 +64,27 @@ attic_light_apply_one:
             # transitions: switched off at full, an ambient start flashed
             # bright then dimmed. Gym offs now go via
             # script.attic_leds_fade_off (1% before off) so starts fade up.
+            - action: light.turn_on
+              target:
+                entity_id: "{{ light }}"
+              data:
+                brightness_pct: "{{ brightness_pct | int }}"
+                transition: "{{ transition | float(0) }}"
+        # Same controllers, on in a colour -> white: sent together, the switch
+        # to white cancels the brightness fade and the strip stays at its old
+        # level, while Z2M/HA still report the new one (2026-12-30: office main
+        # stuck at 20%, read back with a Z2M /get). So white first, then level.
+        - conditions: "{{ colour_to_white }}"
+          sequence:
+            - action: light.turn_on
+              target:
+                entity_id: "{{ light }}"
+              data: "{{ colour_data }}"
+            - delay:
+                milliseconds: 500
+            # Switched off by hand meanwhile: leave it off.
+            - condition: template
+              value_template: "{{ is_state(light, 'on') }}"
             - action: light.turn_on
               target:
                 entity_id: "{{ light }}"
