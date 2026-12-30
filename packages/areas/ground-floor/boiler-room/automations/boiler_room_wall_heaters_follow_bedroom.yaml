@@ -19,7 +19,8 @@ description: >
   enough (binary_sensor.bedroom_too_cold / _too_warm) the ACTIVE period's base
   moves 0.5 (1.0 when more than 1 C off). No upward step while the floor holds
   hc1 above the base - the bedroom is not getting the base then, so stepping
-  it would only wind it up.
+  it would only wind it up. None while binary_sensor.bedroom_airing is on
+  either (2026-12-27: an open window wound the base from 25 to 30).
 
   Manual change on the Bosch side (app / panel): the live hc1 setpoint then
   matches neither program level. HA never writes over it; it adopts the value
@@ -53,7 +54,9 @@ description: >
   comfort 21 / eco 18 - under the ground-floor sensor, so no wall-heater
   demand - and the bases are left untouched, so the normal levels come back
   the moment someone is home. Replaces the Bosch away preset, which the K40
-  refuses with 404.
+  refuses with 404. On a long absence the ground floor cools under 21 and
+  these levels would heat again: boiler_room_wall_heaters_park_when_away then
+  puts hc1 in manual at 17, and this loop pauses until it is back in auto.
 
   Evening setback (2026-12-17): from 21:30 hc1 comfort is 21 - under the
   ground-floor sensor, so the radiators stop - instead of running full heat
@@ -61,7 +64,9 @@ description: >
   in use from 21:00-22:00 and gains heat after bedtime even with the heating
   off (week of 12-10: 22.1 -> 23.7 by midnight), so the extra 1.5 h only
   overheated it. Skipped while the office (also on hc1) has been in use within
-  the last 10 min, and in party mode. The day level is restored at 23:30, when
+  the last 10 min, and in party mode. Once it is on, only a stay of 10 min in
+  the office lifts it, and not after 22:30 (2026-12-29: visits of 2-5 min at
+  21:35 and 22:52 each restarted the boiler). The day level is restored at 23:30, when
   the Bosch is already on eco, so it never shows up live before 06:00.
 
   Skips in cleaning mode and when input_boolean.heating_auto_control is off.
@@ -109,12 +114,20 @@ triggers:
   - trigger: state
     entity_id: binary_sensor.office_occupancy
     to: "on"
+    for:
+      minutes: 10
     id: apply
   - trigger: state
     entity_id: binary_sensor.office_occupancy
     to: "off"
     for:
       minutes: 10
+    id: apply
+  # hc1 back in auto after a long absence.
+  - trigger: state
+    entity_id: input_boolean.wall_heaters_parked
+    from: "on"
+    to: "off"
     id: apply
   - trigger: homeassistant
     event: start
@@ -136,12 +149,17 @@ variables:
   comfort_min: "{{ 23 if is_number(outdoor) and outdoor | float >= 3 else 25 }}"
   low: "{{ 18 if eco else comfort_min }}"
   away: "{{ is_state('binary_sensor.heating_away', 'on') }}"
-  # 21:30-23:30, office empty 10 min, no party. See the description.
+  # 21:30-23:30, no party. Starts once the office is empty 10 min; when it is
+  # already on (comfort 21) only 10 min in the office before 22:30 lifts it.
   evening: >
     {% set o = states.binary_sensor.office_occupancy %}
+    {% set in_use = o is not none and o.state == 'on' %}
+    {% set steady = o is none
+                    or now() - o.last_changed >= timedelta(minutes=10) %}
+    {% set office_blocks = (in_use and steady and now() < today_at('22:30'))
+                           if comfort_num == 21 else (in_use or not steady) %}
     {{ today_at('21:30') <= now() and now() < today_at('23:30')
-       and (o is none or (o.state != 'on'
-            and now() - o.last_changed >= timedelta(minutes=10)))
+       and not office_blocks
        and is_state('input_boolean.party_mode', 'off') }}
   high: "{{ 20.5 if eco else 30 }}"
   # The floor only matters while hc1 regulates against the ground-floor room
@@ -171,6 +189,9 @@ conditions:
     state: "on"
   - condition: state
     entity_id: input_boolean.cleaning_mode
+    state: "off"
+  - condition: state
+    entity_id: input_boolean.wall_heaters_parked
     state: "off"
   # A floor sensor briefly unknown (template reload) must not read as 0 and
   # drop the levels - 2026-11-22 eco went 20.5 -> 19 that way.
@@ -272,8 +293,11 @@ actions:
             {% if is_state('binary_sensor.bedroom_too_cold', 'on') %}1
             {% elif is_state('binary_sensor.bedroom_too_warm', 'on') %}-1
             {% else %}0{% endif %}
-          # Anti-windup: no upward step while the floor holds hc1 above the base.
-          up_blocked: "{{ direction | int == 1 and floor > base }}"
+          # Anti-windup: no upward step while the floor holds hc1 above the
+          # base, nor while the bedroom is being aired or recovering from it.
+          up_blocked: >
+            {{ direction | int == 1
+               and (floor > base or is_state('binary_sensor.bedroom_airing', 'on')) }}
           # The office radiator is on hc1 too: never take comfort under 25
           # (the mild-weather range) while the office is below its target.
           office: "{{ states('sensor.office_hygro_temperature') }}"
