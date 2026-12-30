@@ -1,0 +1,19 @@
+---
+# Tablet button: start a 30 min walking session, or end the running one.
+office_walking_toggle:
+  alias: Office walking toggle
+  icon: mdi:walk
+  mode: single
+  sequence:
+    - if:
+        - condition: state
+          entity_id: timer.office_walking
+          state: active
+      then:
+        - action: timer.cancel
+          target:
+            entity_id: timer.office_walking
+      else:
+        - action: timer.start
+          target:
+            entity_id: timer.office_walking

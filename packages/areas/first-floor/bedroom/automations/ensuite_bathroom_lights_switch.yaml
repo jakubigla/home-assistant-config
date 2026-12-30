@@ -35,7 +35,9 @@ actions:
           - condition: template
             value_template: "{{ trigger.payload == 'hold_left' }}"
         sequence:
+          # One bulb timing out must not skip clearing the override.
           - action: light.turn_off
+            continue_on_error: true
             target:
               entity_id: light.ensuite_bathroom
           - action: input_boolean.turn_off
@@ -51,6 +53,7 @@ actions:
                  | int(0) >= 254 }}
         sequence:
           - action: light.turn_off
+            continue_on_error: true
             target:
               entity_id: light.ensuite_bathroom_main
           - action: input_boolean.turn_off
@@ -79,6 +82,7 @@ actions:
             target:
               entity_id: input_boolean.ensuite_manual_override
           - action: light.turn_on
+            continue_on_error: true
             target:
               entity_id: light.ensuite_bathroom_main_power
           - action: light.turn_on

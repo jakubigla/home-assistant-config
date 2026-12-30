@@ -13,6 +13,22 @@ input_boolean:
   heating_auto_control:
     name: Heating Auto Control
     icon: mdi:heat-pump
+  # Set by boiler_room_wall_heaters_park_when_away while it holds hc1 in
+  # manual at 17 °C; the wall-heater loop pauses meanwhile.
+  wall_heaters_parked:
+    name: Wall Heaters Parked
+    icon: mdi:radiator-off
+
+# Trip planner for binary_sensor.heating_away: until this moment an empty
+# house is in away setback at once (no 3 h wait); from it, the setback is
+# lifted for 12 h so the house warms up before the return. A past value is
+# inert. Set it to "heating back on", i.e. a few hours before arrival.
+input_datetime:
+  heating_away_until:
+    name: Heating Away Until
+    has_date: true
+    has_time: true
+    icon: mdi:calendar-arrow-right
 
 input_number:
   bedroom_heat_target_day:

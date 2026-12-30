@@ -2,18 +2,29 @@
 binary_sensor:
   - name: attic_office_is_dark
     device_class: light
-    # Dark when the room's own FP300 reads <= 5 lux. Once dark, it stays dark
-    # while the room's own lights are on, because their light pushes lux back
-    # over the threshold (otherwise it would read "light" and block mode
-    # changes). Falls back to sun-based outdoor_is_dark if the lux sensor is
-    # unavailable.
+    # Dark at <= 15 lux on the room's own FP300 (it reports in ~6 lux steps and
+    # can sit on a stale 10-12 for over an hour at dusk, so 5 was too late;
+    # matches the gym's 5 lux in time of day). Light again at >= 25 lux held
+    # for 5 min (delay_off rides out passing sun and slow sensor reports).
+    # In between it keeps its state. The LEDs and desk lamp add only ~1 lux
+    # at the sensor, so they need no compensation; the ceiling light adds
+    # ~560, so while it is on - or it is dark outside, when a high reading can
+    # only be a stale one - the state is held too. Falls back to sun-based
+    # outdoor_is_dark if the lux sensor is unavailable.
+    delay_off:
+      minutes: 5
     state: >
       {% set lux = states('sensor.office_lluminance') %}
-      {% set lit = ['light.office_office_desk', 'light.attic_office_leds', 'light.office_windows_leds', 'light.office_furniture_leds', 'light.office_tv_leds'] | select('is_state', 'on') | list | count > 0 %}
+      {% set night = is_state('binary_sensor.outdoor_is_dark', 'on') %}
+      {% set held = this.state == 'on' if this.state in ['on', 'off'] else night %}
       {% if not is_number(lux) %}
-        {{ is_state('binary_sensor.outdoor_is_dark', 'on') }}
+        {{ night }}
+      {% elif lux | float <= 15 %}
+        true
+      {% elif lux | float < 25 or night or is_state('light.attic_office', 'on') %}
+        {{ held }}
       {% else %}
-        {{ lux | float <= 5 or (this.state == 'on' and lit) }}
+        false
       {% endif %}
     attributes:
       illuminance: "{{ states('sensor.office_lluminance') }}"

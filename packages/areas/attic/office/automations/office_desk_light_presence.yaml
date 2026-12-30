@@ -2,7 +2,8 @@
 alias: Office desk light presence
 description: >
   Office occupancy (FP300) turns the desk lamp on when dark in the
-  selected office LED theme. Off 10 s after occupancy clears — unless
+  selected office LED theme. Off when daylight is enough
+  (attic_office_is_dark clears), or 10 s after occupancy clears — unless
   you're still around in the attic kitchen/hall or the office toilet; then
   10 s after those clear too.
   Start/reload only ever turns the lamp off, never on.
@@ -28,6 +29,11 @@ triggers:
     from: "off"
     to: "on"
     id: occupied
+  # Bright enough (sensor already waits 5 min) -> off, even while occupied.
+  - trigger: state
+    entity_id: binary_sensor.attic_office_is_dark
+    to: "off"
+    id: bright
   - trigger: state
     entity_id: binary_sensor.office_occupancy
     from: "on"
@@ -74,6 +80,14 @@ actions:
             data:
               room: office
               roles: [desk]
+
+      - conditions:
+          - condition: trigger
+            id: bright
+        sequence:
+          - action: light.turn_off
+            target:
+              entity_id: light.office_office_desk
 
       - conditions:
           - condition: trigger

@@ -54,9 +54,11 @@ condition:
     state: "off"
 
 action:
+  # One bulb timing out must not skip the TVs (2026-12-28 18:53).
   - action: light.turn_off
     target:
       entity_id: "{{ lights_to_kill }}"
+    continue_on_error: true
 
   # TVs are three separate stacks: the Bravia panel, the Apple TV attached to
   # it, and the bedroom TV (remote.* is the only off path that box exposes).

@@ -1,0 +1,28 @@
+---
+# On while the bedroom reading says "window open or just closed", not "the
+# radiators are too weak": it fell >= 1 °C from its 3 h peak, or it is
+# climbing back (>= 0.3 °C in the last hour). The wall-heater loop takes no
+# upward step meanwhile. There is no contact sensor on that window.
+#   2026-12-27: aired from 12:54, 21.3 -> 17.3 °C; the loop stepped the
+#   comfort base every hour, 25 -> 30, and it was still 28 three days later.
+# Sampled every 10 min; samples holds the last 3 h (19 values).
+triggers:
+  - trigger: time_pattern
+    minutes: "/10"
+binary_sensor:
+  - name: bedroom_airing
+    unique_id: bedroom_airing
+    icon: mdi:window-open-variant
+    state: >
+      {% set t = states('sensor.bedroom_temperature') %}
+      {% set s = ((this or {}).attributes or {}).get('samples') or [] %}
+      {% if is_number(t) and s | count > 0 %}
+        {% set t = t | float %}
+        {% set hour_ago = s[-6] if s | count >= 6 else s[0] %}
+        {{ (s | max - t) | round(2) >= 1 or (t - hour_ago) | round(2) >= 0.3 }}
+      {% else %}false{% endif %}
+    attributes:
+      samples: >
+        {% set t = states('sensor.bedroom_temperature') %}
+        {% set s = ((this or {}).attributes or {}).get('samples') or [] %}
+        {{ ((s + [t | float]) if is_number(t) else s)[-19:] }}

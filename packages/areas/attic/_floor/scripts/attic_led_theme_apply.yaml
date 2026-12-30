@@ -9,8 +9,10 @@ attic_led_theme_apply:
     To add a theme: add a palette under `themes` + an option to all three
     input_selects in the attic _floor config.
     A slot is an rgb list, or a number = colour temperature in kelvin (used by
-    the kitchen-only White theme). A light with `kelvin` ignores the theme.
-    Fields: room (key under `rooms`), mode (full|ambient, default full),
+    the kitchen-only White theme). A light with `kelvin` ignores the theme;
+    `<mode>_kelvin` (full_kelvin, settled_kelvin) does so in that mode only.
+    Fields: room (key under `rooms`), mode (full|ambient, default full;
+    settled = office, the look after 10 s of presence),
     roles (subset of the room's role keys, default all), only_on (true = skip
     lights that are off, used when the theme changes).
     Lights fade in: a light that is off is first set to 1% in its colour, then
@@ -26,7 +28,7 @@ attic_led_theme_apply:
       description: office, gym or kitchen
       example: office
     mode:
-      description: full or ambient (kitchen - full or boost), default full
+      description: full or ambient (kitchen - full or boost, office - also settled), default full
       example: full
     roles:
       description: list of the room's role keys (default all)
@@ -42,6 +44,9 @@ attic_led_theme_apply:
           office: 1
           gym: 8
           kitchen: 2
+        # The entry -> settled change is slow and stepped (`smooth` in
+        # script.attic_light_apply_one).
+        settle_seconds: 7
         # Theme key = slugified input_select option. Three colour slots (rgb).
         # `pink: true` = the secondary slot is pink/magenta. Window LEDs must
         # never be pink (reads as a red-light district from outside), so on
@@ -107,25 +112,33 @@ attic_led_theme_apply:
             secondary: [140, 0, 255]
             accent: [255, 90, 0]
         # room -> role -> light, colour slot, brightness % (full / ambient).
+        # Office: `full` is the look on entry (main subtle in the theme
+        # colour), `settled` the look after 10 s (automation Office LEDs
+        # presence): main = plain work light at `settled_kelvin` in any theme,
+        # windows and furniture dimmed. No `settled` on a role = stays at full.
+        # `settled_via` = that same white as rgb: the strip melts from the
+        # theme colour into it before the white LEDs take over.
         rooms:
           office:
             main:
-              {light: light.attic_office_leds, z2m: office_leds, slot: primary, pink_slot: secondary, full: 61, ambient: 20}
+              {light: light.attic_office_leds, z2m: office_leds, slot: primary, pink_slot: secondary, full: 20, ambient: 20, settled: 100, settled_kelvin: 3000, settled_via: [255, 177, 110]}
             windows:
-              {light: light.office_windows_leds, z2m: office_windows_leds, slot: secondary, pink_slot: accent, full: 80, ambient: 10}
+              {light: light.office_windows_leds, z2m: office_windows_leds, slot: secondary, pink_slot: accent, full: 80, ambient: 10, settled: 50}
             furniture:
-              {light: light.office_furniture_leds, z2m: office_furniture_leds, slot: accent, pink_slot: secondary, full: 29, ambient: 4}
+              {light: light.office_furniture_leds, z2m: office_furniture_leds, slot: accent, pink_slot: secondary, full: 29, ambient: 4, settled: 10}
             tv:
               {light: light.office_tv_leds, z2m: office_tv_leds, slot: tv, fallback: primary, full: 100, ambient: 10}
             desk:
               {light: light.office_office_desk, slot: secondary, full: 80, ambient: 4}
+          # Gym: `full` = bright white for exercising, whatever the theme;
+          # the theme colours show in ambient only.
           gym:
             main:
-              {light: light.attic_gym_leds, z2m: gym_leds, slot: primary, pink_slot: secondary, full: 61, ambient: 20}
+              {light: light.attic_gym_leds, z2m: gym_leds, slot: primary, pink_slot: secondary, full: 100, full_kelvin: 5000, ambient: 20}
             windows:
-              {light: light.gym_windows_leds, z2m: gym_windows_leds, slot: secondary, pink_slot: accent, full: 80, ambient: 10}
+              {light: light.gym_windows_leds, z2m: gym_windows_leds, slot: secondary, pink_slot: accent, full: 100, full_kelvin: 5000, ambient: 10}
             furniture:
-              {light: light.gym_furniture_leds, z2m: gym_furniture_leds, slot: accent, pink_slot: secondary, full: 29, ambient: 4}
+              {light: light.gym_furniture_leds, z2m: gym_furniture_leds, slot: accent, pink_slot: secondary, full: 25, full_kelvin: 5000, ambient: 4}
           # full = presence / single press, boost = LEDs double-press from off.
           # The kitchen LED strip is white-only (CCT): colour turns it dark, so
           # it ignores the theme (`kelvin` overrides `slot`). The three main
@@ -164,7 +177,9 @@ attic_led_theme_apply:
                                       and 'pink_slot' in spec)
                    else spec.get('slot') }}
               colour: >-
-                {{ spec.kelvin | int if spec.kelvin is defined
+                {{ spec[(mode | default('full')) ~ '_kelvin'] | int
+                     if ((mode | default('full')) ~ '_kelvin') in spec
+                   else spec.kelvin | int if spec.kelvin is defined
                    else theme.get(slot, theme.get(spec.get('fallback'))) }}
               colour_data: >-
                 {{ {'color_temp_kelvin': colour | int} if colour is number
@@ -179,11 +194,15 @@ attic_led_theme_apply:
               variables:
                 light: "{{ spec.light }}"
                 colour_data: "{{ colour_data }}"
-                brightness_pct: "{{ spec[mode | default('full')] | int }}"
+                brightness_pct: "{{ spec.get(mode | default('full'), spec.full) | int }}"
                 transition: >-
-                  {{ 0 if (only_on | default(false))
+                  {{ 0 if (only_on | default(false)
+                           and (mode | default('full')) != 'settled')
                      else fade_seconds.get(room, 3) }}
                 prefade: >-
                   {{ spec.prefade | default(true)
                      and not (only_on | default(false)) }}
                 z2m: "{{ spec.z2m | default('') }}"
+                smooth: "{{ settle_seconds if (mode | default('full')) == 'settled' else 0 }}"
+                via_rgb: "{{ spec.settled_via | default([]) }}"
+                theme_entity: "{{ 'input_select.attic_' ~ room ~ '_led_theme' }}"

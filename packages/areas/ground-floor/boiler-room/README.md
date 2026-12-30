@@ -23,6 +23,12 @@ The room has a second door to the garage with no contact sensor, so a closed hou
 
 Gas detection sends an iOS critical alert to both phones (bypasses silent mode and Focus). Detector tamper or the detector going offline sends a regular push -- a dead detector is a silent failure of the only gas protection.
 
+### Heating
+
+- **Floor (hc2)** follows `sensor.floor_heating_target`; HA owns the schedule.
+- **Wall heaters (hc1)** are trimmed from the bedroom reading. No upward step while `binary_sensor.bedroom_airing` is on (window open or room recovering). Setback from 21:30 once the office is empty; after that only a 10-min stay before 22:30 lifts it.
+- **Away** (`binary_sensor.heating_away`): floor 19, hc1 levels 21/18. When the ground floor cools under 21.5 °C on a long absence, hc1 is parked in manual at 17 °C (`input_boolean.wall_heaters_parked`) and returns to auto when away ends or the bedroom drops under 17 °C.
+
 ## Gotchas
 
 - **P1 detection interval stays at 2 s.** A fast sensor is what lets the door-close path tell "walked out" from "shut myself in". The no-motion delay (30 s, 2 min when switched on by hand — not a longer P1 interval) covers standing still.
@@ -51,3 +57,7 @@ While `input_boolean.cleaning_mode` is on (misc package, phone Home toggle, auto
 | `config.yaml` | Package entry point; includes the automations directory |
 | `automations/boiler_room_lights_on_when_occupied.yaml` | Door + motion light: instant on, door-close exit, 30 s no-motion off (2 min if switched on by hand), 15 min safety |
 | `automations/boiler_room_gas_leak_alert.yaml` | Critical push on gas, warning on tamper / detector offline |
+| `automations/boiler_room_floor_heating_schedule.yaml` | Keeps hc2 at the HA floor target |
+| `automations/boiler_room_wall_heaters_follow_bedroom.yaml` | Trims hc1 from the bedroom; away and evening setback |
+| `automations/boiler_room_wall_heaters_park_when_away.yaml` | hc1 in manual at 17 °C on a long absence |
+| `templates/` | Heating targets, away, bedroom demand and airing flags |

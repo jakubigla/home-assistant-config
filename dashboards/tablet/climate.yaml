@@ -449,6 +449,21 @@ sections:
             layout: horizontal
             tap_action:
               action: more-info
+          # 30 min AC fan with the radiator shut (office_walking_mode).
+          - type: custom:mushroom-template-card
+            entity: timer.office_walking
+            icon: mdi:walk
+            icon_color: >-
+              {{ 'teal' if is_state('timer.office_walking', 'active') else 'disabled' }}
+            primary: Walking
+            secondary: >-
+              {% set f = state_attr('timer.office_walking', 'finishes_at') %}
+              {% if is_state('timer.office_walking', 'active') and f %}Fan until {{ as_timestamp(f) | timestamp_custom('%H:%M') }}
+              {% else %}Office fan 30 min{% endif %}
+            layout: horizontal
+            tap_action:
+              action: perform-action
+              perform_action: script.office_walking_toggle
           - type: custom:mushroom-template-card
             entity: climate.gym_heater
             icon: mdi:radiator
