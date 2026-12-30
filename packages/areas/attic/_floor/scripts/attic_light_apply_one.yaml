@@ -44,6 +44,9 @@ attic_light_apply_one:
         # Colour -> white: melt into via_rgb at the current level, switch to
         # the white LEDs, then ramp the level (geometric = even to the eye).
         # Stops if the light is switched off or the theme changes meanwhile.
+        # Straight to Z2M with commands that can't switch a light on: with
+        # light.turn_on a step racing a switch-off lit the strip again. HA
+        # sees the level only after the final /get.
         - conditions: "{{ stepped }}"
           sequence:
             - variables:
@@ -65,26 +68,35 @@ attic_light_apply_one:
                 sequence:
                   - variables:
                       i: "{{ repeat.index }}"
-                      data: >-
+                      payload: >-
                         {% if i <= melt %}
                           {% set f = i / melt %}
                           {% set c = namespace(v=[]) %}
                           {% for n in range(3) %}
                             {% set c.v = c.v + [(from_rgb[n] + (via_rgb[n] - from_rgb[n]) * f) | round | int] %}
                           {% endfor %}
-                          {{ {'rgb_color': c.v} }}
+                          {{ {'color': {'r': c.v[0], 'g': c.v[1], 'b': c.v[2]}} | to_json }}
+                        {% elif i == melt + 1 and colour_data.color_temp_kelvin is defined %}
+                          {{ {'color_temp': (1000000 / colour_data.color_temp_kelvin) | round(0) | int} | to_json }}
                         {% elif i == melt + 1 %}
-                          {{ colour_data }}
+                          {% set c = colour_data.rgb_color %}
+                          {{ {'color': {'r': c[0], 'g': c[1], 'b': c[2]}} | to_json }}
                         {% else %}
                           {% set f = (i - melt - 1) / (steps - melt) %}
-                          {{ {'brightness': (from_level * (to_level / from_level) ** f) | round | int} }}
+                          {% set level = [(from_level * (to_level / from_level) ** f) | round | int, 254] | min %}
+                          {{ {'command': {'cluster': 'genLevelCtrl', 'command': 'moveToLevel',
+                                          'payload': {'level': level, 'transtime': 0}}} | to_json }}
                         {% endif %}
-                  - action: light.turn_on
-                    target:
-                      entity_id: "{{ light }}"
-                    data: "{{ data }}"
+                  - action: mqtt.publish
+                    data:
+                      topic: "zigbee2mqtt/{{ z2m }}/set"
+                      payload: "{{ payload | to_json if payload is mapping else payload }}"
                   - delay:
                       milliseconds: 500
+            - action: mqtt.publish
+              data:
+                topic: "zigbee2mqtt/{{ z2m }}/get"
+                payload: '{"state": "", "brightness": ""}'
         # Tuya LED controllers (TS0505B) come back on in WHITE mode and only
         # then switch colour, a visible white flash. Instead: with
         # execute_if_off set, write the colour while the strip is still off
