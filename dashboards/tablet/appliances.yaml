@@ -592,29 +592,33 @@ sections:
                       perform_action: switch.toggle
                       target:
                         entity_id: switch.washer_bubble_soak
-                  - type: template
-                    entity: binary_sensor.washer_child_lock
-                    icon: mdi:lock
-                    icon_color: amber
-                    content: Child lock
-                    tap_action:
-                      action: more-info
-                    visibility:
+                  - type: conditional
+                    conditions:
                       - condition: state
                         entity: binary_sensor.washer_child_lock
                         # device_class lock: off = locked
                         state: "off"
-                  - type: template
-                    entity: binary_sensor.washer_remote_control
-                    icon: mdi:remote
-                    icon_color: green
-                    content: Remote
-                    tap_action:
-                      action: more-info
-                    visibility:
+                    chip:
+                      type: template
+                      entity: binary_sensor.washer_child_lock
+                      icon: mdi:lock
+                      icon_color: amber
+                      content: Child lock
+                      tap_action:
+                        action: more-info
+                  - type: conditional
+                    conditions:
                       - condition: state
                         entity: binary_sensor.washer_remote_control
                         state: "on"
+                    chip:
+                      type: template
+                      entity: binary_sensor.washer_remote_control
+                      icon: mdi:remote
+                      icon_color: green
+                      content: Remote
+                      tap_action:
+                        action: more-info
 
           - type: vertical-stack
             cards:
@@ -661,37 +665,43 @@ sections:
                       perform_action: switch.toggle
                       target:
                         entity_id: switch.tumble_dryer_wrinkle_prevent
-                  - type: template
-                    entity: binary_sensor.tumble_dryer_wrinkle_prevent_active
-                    icon: mdi:auto-fix
-                    icon_color: amber
-                    content: Active
-                    tap_action:
-                      action: more-info
-                    visibility:
+                  - type: conditional
+                    conditions:
                       - condition: state
                         entity: binary_sensor.tumble_dryer_wrinkle_prevent_active
                         state: "on"
-                  - type: template
-                    entity: binary_sensor.tumble_dryer_child_lock
-                    icon: mdi:lock
-                    icon_color: amber
-                    content: Child lock
-                    tap_action:
-                      action: more-info
-                    visibility:
+                    chip:
+                      type: template
+                      entity: binary_sensor.tumble_dryer_wrinkle_prevent_active
+                      icon: mdi:auto-fix
+                      icon_color: amber
+                      content: Active
+                      tap_action:
+                        action: more-info
+                  - type: conditional
+                    conditions:
                       - condition: state
                         entity: binary_sensor.tumble_dryer_child_lock
                         # device_class lock: off = locked
                         state: "off"
-                  - type: template
-                    entity: binary_sensor.tumble_dryer_remote_control
-                    icon: mdi:remote
-                    icon_color: green
-                    content: Remote
-                    tap_action:
-                      action: more-info
-                    visibility:
+                    chip:
+                      type: template
+                      entity: binary_sensor.tumble_dryer_child_lock
+                      icon: mdi:lock
+                      icon_color: amber
+                      content: Child lock
+                      tap_action:
+                        action: more-info
+                  - type: conditional
+                    conditions:
                       - condition: state
                         entity: binary_sensor.tumble_dryer_remote_control
                         state: "on"
+                    chip:
+                      type: template
+                      entity: binary_sensor.tumble_dryer_remote_control
+                      icon: mdi:remote
+                      icon_color: green
+                      content: Remote
+                      tap_action:
+                        action: more-info
