@@ -49,7 +49,9 @@ actions:
                 entity_id: light.hall_bulbs
                 state: "on"
             then:
+              # One bulb timing out must not skip the override below.
               - action: light.turn_off
+                continue_on_error: true
                 target:
                   entity_id: light.hall_bulbs
               - action: input_boolean.turn_off
@@ -57,6 +59,7 @@ actions:
                   entity_id: input_boolean.hall_manual_override
             else:
               - action: light.turn_on
+                continue_on_error: true
                 target:
                   entity_id: light.hall_bulbs
                 data:
@@ -70,6 +73,7 @@ actions:
             id: brightness
         sequence:
           - action: light.turn_on
+            continue_on_error: true
             target:
               entity_id: light.hall_bulbs
             data:
