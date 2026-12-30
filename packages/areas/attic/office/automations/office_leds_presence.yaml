@@ -4,8 +4,11 @@ description: >
   Office occupancy (FP300) turns the office ceiling, window, furniture
   and TV LEDs on when dark, in the theme selected in
   input_select.attic_office_led_theme (palettes and light map:
-  script.attic_led_theme_apply). Changing the theme re-applies it live to
-  whatever is on (incl. the desk lamp). The LEDs go off when daylight is
+  script.attic_led_theme_apply). After 10 s of presence the main LEDs
+  switch from the theme colour to white at 100%, whatever the theme; the rest
+  keep the theme. Changing the theme re-applies it live to
+  whatever is on (incl. the desk lamp; main LEDs go white again 10 s
+  later). The LEDs go off when daylight is
   enough (attic_office_is_dark clears). The LEDs and the ceiling light
   (light.attic_office — switched on by hand, never turned on here) go off
   30 s after presence clears — unless you're still around in the attic
@@ -33,6 +36,27 @@ triggers:
     from: "off"
     to: "on"
     id: occupied
+  # Main LEDs: theme colour first, white after 10 s. Own triggers, not a
+  # delay: with mode restart any other trigger would cancel a delay.
+  - trigger: state
+    entity_id: binary_sensor.office_occupancy
+    from: "off"
+    to: "on"
+    for:
+      seconds: 10
+    id: settled
+  - trigger: state
+    entity_id: binary_sensor.attic_office_is_dark
+    from: "off"
+    to: "on"
+    for:
+      seconds: 10
+    id: settled
+  - trigger: state
+    entity_id: input_select.attic_office_led_theme
+    for:
+      seconds: 10
+    id: settled
   # Bright enough (sensor already waits 5 min) -> off, even while occupied.
   - trigger: state
     entity_id: binary_sensor.attic_office_is_dark
@@ -75,6 +99,12 @@ variables:
     - light.office_windows_leds
     - light.office_furniture_leds
     - light.office_tv_leds
+  # Already the white work light (short presence dropout, or back from the
+  # kitchen): leave it, don't flash the theme colour again.
+  main_is_white: >-
+    {{ is_state('light.attic_office_leds', 'on')
+       and state_attr('light.attic_office_leds', 'color_mode') == 'color_temp'
+       and state_attr('light.attic_office_leds', 'brightness') | int(0) > 200 }}
 
 conditions:
   # Cleaning mode: cleaners are in; no automatic changes.
@@ -96,7 +126,29 @@ actions:
           - action: script.attic_led_theme_apply
             data:
               room: office
-              roles: [main, windows, furniture, tv]
+              roles: >-
+                {{ ([] if main_is_white else ['main'])
+                   + ['windows', 'furniture', 'tv'] }}
+
+      # Only if still on, so a hand-switched off within the 10 s wins.
+      - conditions:
+          - condition: trigger
+            id: settled
+          - condition: state
+            entity_id: binary_sensor.office_occupancy
+            state: "on"
+          - condition: state
+            entity_id: binary_sensor.attic_office_is_dark
+            state: "on"
+          - condition: state
+            entity_id: light.attic_office_leds
+            state: "on"
+        sequence:
+          - action: script.attic_led_theme_apply
+            data:
+              room: office
+              mode: white
+              roles: [main]
 
       # Daylight took over -> LEDs off; the hand-switched ceiling stays.
       - conditions:
@@ -105,7 +157,31 @@ actions:
         sequence:
           - action: light.turn_off
             target:
-              entity_id: "{{ leds_off | reject('eq', 'light.attic_office') | list }}"
+              entity_id: >-
+                {{ leds_off | reject('in', ['light.attic_office',
+                                            'light.attic_office_leds']) | list }}
+          # Main LEDs fade to 1% before off: the strip comes back on at the
+          # level it was switched off at, so off at 100% would start the next
+          # theme colour with a flash. Inline, not attic_leds_fade_off, so
+          # someone walking back in (mode restart) cancels the pending off.
+          - &main_fade
+            if:
+              - condition: state
+                entity_id: light.attic_office_leds
+                state: "on"
+            then:
+              - action: light.turn_on
+                target:
+                  entity_id: light.attic_office_leds
+                data:
+                  brightness_pct: 1
+                  transition: 1
+              - delay:
+                  milliseconds: 1500
+          - &main_off
+            action: light.turn_off
+            target:
+              entity_id: light.attic_office_leds
 
       # Theme changed -> re-apply live to every office light that is on.
       - conditions:
@@ -129,4 +205,6 @@ actions:
         sequence:
           - action: light.turn_off
             target:
-              entity_id: "{{ leds_off }}"
+              entity_id: "{{ leds_off | reject('eq', 'light.attic_office_leds') | list }}"
+          - *main_fade
+          - *main_off
