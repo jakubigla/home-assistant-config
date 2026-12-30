@@ -67,6 +67,9 @@ action:
 
   - alias: "Ask the AI task whether a trip is coming up"
     action: ai_task.generate_data
+    # A failed call (e.g. API credit exhausted) must not die silently in the
+    # trace; the next step reports it.
+    continue_on_error: true
     data:
       entity_id: ai_task.claude_ai_task
       task_name: trip-detection
@@ -141,6 +144,20 @@ action:
           description: one sentence explaining the decision
           required: true
     response_variable: trip
+
+  - alias: "Report a failed trip check instead of failing silently"
+    if:
+      - condition: template
+        value_template: "{{ trip is not defined }}"
+    then:
+      - action: notify.mobile_app_iglofon_new
+        data:
+          title: "Food delivery check failed"
+          message: >-
+            The AI trip check did not run (API credit is a likely cause, see
+            the error log). Check the calendar for trips and cancel
+            deliveries by hand.
+      - stop: "AI task failed"
 
   - alias: "Work out which delivery days fall inside the trip"
     variables:
