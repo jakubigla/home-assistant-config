@@ -1,0 +1,11 @@
+---
+binary_sensor:
+  - name: gym_presence
+    device_class: occupancy
+    # Someone in the gym: the FP2 zone OR the FP300. The FP2 alone loses a
+    # person mid-workout - on 2026-12-27 15:03-16:49 it dropped to "off" for
+    # 232-425 s four times while the FP300 stayed "on" the whole session
+    # (and went off ~40 s after the room emptied). Either sensor is enough.
+    state: >
+      {{ ['binary_sensor.gym_occupancy', 'binary_sensor.gym_occupancy2']
+         | select('is_state', 'on') | list | count > 0 }}
