@@ -4,7 +4,8 @@ description: >
   Resolves the gym LEDs from presence, when dark:
   Colours come from the theme in input_select.attic_gym_led_theme (palettes
   and light map: script.attic_led_theme_apply).
-  - gym occupied (FP2) -> full look
+  - gym occupied (FP2) -> full look: main 5000 K white at 100% in any theme
+    (exercise light), windows and furniture dim in the theme colours
   - gym empty but attic hall occupied (FP300) -> same theme, dim ambient
   - both empty (gym 2 min, hall 1 min) -> all off
   The ceiling light light.attic_gym (manual-only, never turned on here) goes

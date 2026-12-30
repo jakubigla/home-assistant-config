@@ -35,6 +35,11 @@ attic_light_apply_one:
              and colour_data.color_temp_kelvin is defined
              and is_state(light, 'on')
              and state_attr(light, 'color_mode') != 'color_temp' }}
+        white_to_colour: >-
+          {{ (z2m | default('')) | length > 0
+             and colour_data.color_temp_kelvin is not defined
+             and is_state(light, 'on')
+             and state_attr(light, 'color_mode') == 'color_temp' }}
         stepped: >-
           {{ smooth | default(0) | float(0) > 0
              and (z2m | default('')) | length > 0 and is_state(light, 'on') }}
@@ -141,7 +146,8 @@ attic_light_apply_one:
         # to white cancels the brightness fade and the strip stays at its old
         # level, while Z2M/HA still report the new one (2026-12-30: office main
         # stuck at 20%, read back with a Z2M /get). So white first, then level.
-        - conditions: "{{ colour_to_white }}"
+        # White -> colour likewise: gym windows asked for 80% came back at 10%.
+        - conditions: "{{ colour_to_white or white_to_colour }}"
           sequence:
             - action: light.turn_on
               target:
