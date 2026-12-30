@@ -48,6 +48,8 @@ attic_led_theme_apply:
         # those themes a role's `pink_slot` overrides its `slot`: windows take
         # the accent and furniture takes the pink instead. Office and gym main LEDs also
         # take the pink (swapped with the windows).
+        # Optional `main` slot: the office main LEDs' colour on a pink theme,
+        # instead of the pink (Miami Vice: blue).
         # Optional `tv` slot: the office TV LEDs light a BLACK wall, so the
         # shared colour reads differently there (Miami Vice teal looked plain
         # blue). Tuned by eye per theme; themes without it use `primary`.
@@ -64,6 +66,7 @@ attic_led_theme_apply:
             secondary: [255, 50, 200]
             accent: [0, 229, 208]
             tv: [0, 255, 175]
+            main: [0, 229, 208]
           blaugrana:
             primary: [0, 80, 255]
             secondary: [190, 0, 30]
@@ -110,7 +113,7 @@ attic_led_theme_apply:
         rooms:
           office:
             main:
-              {light: light.attic_office_leds, z2m: office_leds, slot: primary, pink_slot: secondary, full: 61, ambient: 20}
+              {light: light.attic_office_leds, z2m: office_leds, slot: primary, pink_slot: main, fallback: secondary, full: 61, ambient: 20}
             windows:
               {light: light.office_windows_leds, z2m: office_windows_leds, slot: secondary, pink_slot: accent, full: 80, ambient: 10}
             furniture:
