@@ -43,6 +43,9 @@ attic_led_theme_apply:
           office: 1
           gym: 8
           kitchen: 2
+        # The entry -> settled change is slow and stepped (`smooth` in
+        # script.attic_light_apply_one).
+        settle_seconds: 7
         # Theme key = slugified input_select option. Three colour slots (rgb).
         # `pink: true` = the secondary slot is pink/magenta. Window LEDs must
         # never be pink (reads as a red-light district from outside), so on
@@ -112,10 +115,12 @@ attic_led_theme_apply:
         # colour), `settled` the look after 10 s (automation Office LEDs
         # presence): main = plain work light at `settled_kelvin` in any theme,
         # windows and furniture dimmed. No `settled` on a role = stays at full.
+        # `settled_via` = that same white as rgb: the strip melts from the
+        # theme colour into it before the white LEDs take over.
         rooms:
           office:
             main:
-              {light: light.attic_office_leds, z2m: office_leds, slot: primary, pink_slot: secondary, full: 20, ambient: 20, settled: 100, settled_kelvin: 3000}
+              {light: light.attic_office_leds, z2m: office_leds, slot: primary, pink_slot: secondary, full: 20, ambient: 20, settled: 100, settled_kelvin: 3000, settled_via: [255, 177, 110]}
             windows:
               {light: light.office_windows_leds, z2m: office_windows_leds, slot: secondary, pink_slot: accent, full: 80, ambient: 10, settled: 50}
             furniture:
@@ -195,3 +200,6 @@ attic_led_theme_apply:
                   {{ spec.prefade | default(true)
                      and not (only_on | default(false)) }}
                 z2m: "{{ spec.z2m | default('') }}"
+                smooth: "{{ settle_seconds if (mode | default('full')) == 'settled' else 0 }}"
+                via_rgb: "{{ spec.settled_via | default([]) }}"
+                theme_entity: "{{ 'input_select.attic_' ~ room ~ '_led_theme' }}"

@@ -20,6 +20,12 @@ attic_light_apply_one:
       description: the light may be off and should fade in from dark
     z2m:
       description: Zigbee2MQTT friendly name, for Tuya LED controllers
+    smooth:
+      description: seconds for a stepped fade of a light that is on (0 = off)
+    via_rgb:
+      description: rgb look-alike of the target white, to melt into first
+    theme_entity:
+      description: a stepped fade stops when this input_select changes
   sequence:
     - variables:
         from_off: "{{ prefade | bool(true) and is_state(light, 'off') }}"
@@ -29,7 +35,56 @@ attic_light_apply_one:
              and colour_data.color_temp_kelvin is defined
              and is_state(light, 'on')
              and state_attr(light, 'color_mode') != 'color_temp' }}
+        stepped: >-
+          {{ smooth | default(0) | float(0) > 0
+             and (z2m | default('')) | length > 0 and is_state(light, 'on') }}
     - choose:
+        # Stepped fade: these controllers ignore transition times (level and
+        # colour jump, checked 2026-12-30), so walk there every 0.5 s.
+        # Colour -> white: melt into via_rgb at the current level, switch to
+        # the white LEDs, then ramp the level (geometric = even to the eye).
+        # Stops if the light is switched off or the theme changes meanwhile.
+        - conditions: "{{ stepped }}"
+          sequence:
+            - variables:
+                from_level: "{{ [state_attr(light, 'brightness') | int(3), 1] | max }}"
+                to_level: "{{ (brightness_pct | int * 2.55) | round(0, 'ceil') | int }}"
+                from_rgb: "{{ state_attr(light, 'rgb_color') | default([], true) | list }}"
+                start_theme: "{{ states(theme_entity) }}"
+                steps: "{{ (smooth | float * 2) | int }}"
+                melt: >-
+                  {{ (steps * 0.4) | int
+                     if colour_to_white and via_rgb | length == 3
+                        and from_rgb | length == 3 else 0 }}
+            - repeat:
+                while:
+                  - condition: template
+                    value_template: >-
+                      {{ repeat.index <= steps + 1 and is_state(light, 'on')
+                         and states(theme_entity) == start_theme }}
+                sequence:
+                  - variables:
+                      i: "{{ repeat.index }}"
+                      data: >-
+                        {% if i <= melt %}
+                          {% set f = i / melt %}
+                          {% set c = namespace(v=[]) %}
+                          {% for n in range(3) %}
+                            {% set c.v = c.v + [(from_rgb[n] + (via_rgb[n] - from_rgb[n]) * f) | round | int] %}
+                          {% endfor %}
+                          {{ {'rgb_color': c.v} }}
+                        {% elif i == melt + 1 %}
+                          {{ colour_data }}
+                        {% else %}
+                          {% set f = (i - melt - 1) / (steps - melt) %}
+                          {{ {'brightness': (from_level * (to_level / from_level) ** f) | round | int} }}
+                        {% endif %}
+                  - action: light.turn_on
+                    target:
+                      entity_id: "{{ light }}"
+                    data: "{{ data }}"
+                  - delay:
+                      milliseconds: 500
         # Tuya LED controllers (TS0505B) come back on in WHITE mode and only
         # then switch colour, a visible white flash. Instead: with
         # execute_if_off set, write the colour while the strip is still off
