@@ -2,7 +2,9 @@
 binary_sensor:
   - name: attic_office_is_dark
     device_class: light
-    # Dark at <= 5 lux on the room's own FP300, light again at >= 25 lux held
+    # Dark at <= 15 lux on the room's own FP300 (it reports in ~6 lux steps and
+    # can sit on a stale 10-12 for over an hour at dusk, so 5 was too late;
+    # matches the gym's 5 lux in time of day). Light again at >= 25 lux held
     # for 5 min (delay_off rides out passing sun and slow sensor reports).
     # In between it keeps its state. The LEDs and desk lamp add only ~1 lux
     # at the sensor, so they need no compensation; the ceiling light adds
@@ -17,7 +19,7 @@ binary_sensor:
       {% set held = this.state == 'on' if this.state in ['on', 'off'] else night %}
       {% if not is_number(lux) %}
         {{ night }}
-      {% elif lux | float <= 5 %}
+      {% elif lux | float <= 15 %}
         true
       {% elif lux | float < 25 or night or is_state('light.attic_office', 'on') %}
         {{ held }}
