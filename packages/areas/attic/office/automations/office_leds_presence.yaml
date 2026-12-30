@@ -4,11 +4,12 @@ description: >
   Office occupancy (FP300) turns the office ceiling, window, furniture
   and TV LEDs on when dark, in the theme selected in
   input_select.attic_office_led_theme (palettes and light map:
-  script.attic_led_theme_apply). After 10 s of presence the main LEDs
-  switch from the theme colour to white at 100%, whatever the theme; the rest
-  keep the theme. Changing the theme re-applies it live to
-  whatever is on (incl. the desk lamp; main LEDs go white again 10 s
-  later). The LEDs go off when daylight is
+  script.attic_led_theme_apply). The main LEDs start
+  subtle (20%) in the theme colour. After 10 s of presence they switch to
+  5000 K white at 100%, whatever the theme, and the window and furniture LEDs
+  dim to 50% / 10% (levels: the script's `settled` mode). Changing the theme re-applies it live to
+  whatever is on (incl. the desk lamp; the 10 s settle runs
+  again after it). The LEDs go off when daylight is
   enough (attic_office_is_dark clears). The LEDs and the ceiling light
   (light.attic_office — switched on by hand, never turned on here) go off
   30 s after presence clears — unless you're still around in the attic
@@ -36,7 +37,7 @@ triggers:
     from: "off"
     to: "on"
     id: occupied
-  # Main LEDs: theme colour first, white after 10 s. Own triggers, not a
+  # Entry look first, settled look after 10 s. Own triggers, not a
   # delay: with mode restart any other trigger would cancel a delay.
   - trigger: state
     entity_id: binary_sensor.office_occupancy
@@ -100,7 +101,7 @@ variables:
     - light.office_furniture_leds
     - light.office_tv_leds
   # Already the white work light (short presence dropout, or back from the
-  # kitchen): leave it, don't flash the theme colour again.
+  # kitchen): go straight to the settled look, no entry colour again.
   main_is_white: >-
     {{ is_state('light.attic_office_leds', 'on')
        and state_attr('light.attic_office_leds', 'color_mode') == 'color_temp'
@@ -126,11 +127,10 @@ actions:
           - action: script.attic_led_theme_apply
             data:
               room: office
-              roles: >-
-                {{ ([] if main_is_white else ['main'])
-                   + ['windows', 'furniture', 'tv'] }}
+              mode: "{{ 'settled' if main_is_white else 'full' }}"
+              roles: [main, windows, furniture, tv]
 
-      # Only if still on, so a hand-switched off within the 10 s wins.
+      # only_on: a light switched off by hand within the 10 s stays off.
       - conditions:
           - condition: trigger
             id: settled
@@ -140,15 +140,13 @@ actions:
           - condition: state
             entity_id: binary_sensor.attic_office_is_dark
             state: "on"
-          - condition: state
-            entity_id: light.attic_office_leds
-            state: "on"
         sequence:
           - action: script.attic_led_theme_apply
             data:
               room: office
-              mode: white
-              roles: [main]
+              mode: settled
+              roles: [main, windows, furniture]
+              only_on: true
 
       # Daylight took over -> LEDs off; the hand-switched ceiling stays.
       - conditions:
