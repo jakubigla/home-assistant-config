@@ -1,0 +1,124 @@
+---
+alias: Office walking mode
+description: >
+  While timer.office_walking runs (30 min, tablet Climate view -> "Walking"):
+  the office AC blows as a plain fan and the radiator is held shut. The
+  radiator is too slow to follow a short walk, moving air is felt at once.
+
+  Start: remember the TRV setpoint, set it to walk_setpoint (shut), AC to
+  fan_only - only from off or heat, so a cooling AC is left alone.
+  End (timer done or cancelled): AC off if still fan_only, TRV back to the
+  remembered setpoint, unless it was changed by hand during the walk.
+  A TRV still at walk_setpoint with no timer running means the end was missed
+  (restart, TRV offline); the start / 30 min triggers put it back.
+id: 3a76e583-059d-4a5e-a304-ba8b880d8aff
+
+mode: queued
+max: 5
+max_exceeded: silent
+
+triggers:
+  - trigger: state
+    entity_id: timer.office_walking
+    to: active
+    id: begin
+  - trigger: state
+    entity_id: timer.office_walking
+    from: active
+    to: idle
+    id: end
+  - trigger: homeassistant
+    event: start
+    id: recover
+  - trigger: time_pattern
+    minutes: "/30"
+    id: recover
+
+variables:
+  # Below any real setpoint, so it also marks "shut by walking mode".
+  walk_setpoint: 10
+
+actions:
+  - variables:
+      trv_setpoint: "{{ state_attr('climate.office_heater', 'temperature') | float(0) }}"
+      shut_by_walk: "{{ trv_setpoint | float == walk_setpoint | float }}"
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: begin
+        sequence:
+          - if:
+              - condition: template
+                value_template: "{{ trv_setpoint | float > 0 and not shut_by_walk }}"
+            then:
+              - action: input_number.set_value
+                target:
+                  entity_id: input_number.office_heater_resume_setpoint
+                data:
+                  value: "{{ [30, [5, trv_setpoint | float] | max] | min }}"
+              - action: climate.set_temperature
+                target:
+                  entity_id: climate.office_heater
+                data:
+                  temperature: "{{ walk_setpoint }}"
+          - if:
+              - condition: state
+                entity_id: climate.office_ac
+                state:
+                  - "off"
+                  - heat
+            then:
+              - action: climate.set_hvac_mode
+                target:
+                  entity_id: climate.office_ac
+                data:
+                  hvac_mode: fan_only
+              # tuya_local sometimes drops a power-on command: retry once.
+              - wait_template: "{{ is_state('climate.office_ac', 'fan_only') }}"
+                timeout:
+                  seconds: 20
+                continue_on_timeout: true
+              - if:
+                  - condition: template
+                    value_template: "{{ not wait.completed }}"
+                then:
+                  - action: climate.set_hvac_mode
+                    target:
+                      entity_id: climate.office_ac
+                    data:
+                      hvac_mode: fan_only
+              - delay:
+                  seconds: 3
+              - action: climate.set_fan_mode
+                target:
+                  entity_id: climate.office_ac
+                data:
+                  fan_mode: medium
+
+      - conditions:
+          - condition: state
+            entity_id: timer.office_walking
+            state: idle
+          - condition: template
+            value_template: "{{ trigger.id == 'end' or shut_by_walk }}"
+        sequence:
+          - if:
+              - condition: state
+                entity_id: climate.office_ac
+                state: fan_only
+            then:
+              - action: climate.turn_off
+                target:
+                  entity_id: climate.office_ac
+          - if:
+              - condition: template
+                value_template: "{{ shut_by_walk }}"
+            then:
+              - action: climate.set_temperature
+                target:
+                  entity_id: climate.office_heater
+                data:
+                  temperature: >
+                    {% set r = states('input_number.office_heater_resume_setpoint') | float(0) %}
+                    {{ r if r > walk_setpoint | float
+                       else states('sensor.office_heat_target') | float(21) }}
