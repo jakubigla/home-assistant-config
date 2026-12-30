@@ -5,7 +5,8 @@ description: >
   and TV LEDs on when dark, in the theme selected in
   input_select.attic_office_led_theme (palettes and light map:
   script.attic_led_theme_apply). Changing the theme re-applies it live to
-  whatever is on (incl. the desk lamp). The LEDs and the ceiling light
+  whatever is on (incl. the desk lamp). The LEDs go off when daylight is
+  enough (attic_office_is_dark clears). The LEDs and the ceiling light
   (light.attic_office — switched on by hand, never turned on here) go off
   30 s after presence clears — unless you're still around in the attic
   kitchen/hall or the office toilet; then 30 s after those clear too.
@@ -32,6 +33,11 @@ triggers:
     from: "off"
     to: "on"
     id: occupied
+  # Bright enough (sensor already waits 5 min) -> off, even while occupied.
+  - trigger: state
+    entity_id: binary_sensor.attic_office_is_dark
+    to: "off"
+    id: bright
   - trigger: state
     entity_id: binary_sensor.office_occupancy
     from: "on"
@@ -91,6 +97,15 @@ actions:
             data:
               room: office
               roles: [main, windows, furniture, tv]
+
+      # Daylight took over -> LEDs off; the hand-switched ceiling stays.
+      - conditions:
+          - condition: trigger
+            id: bright
+        sequence:
+          - action: light.turn_off
+            target:
+              entity_id: "{{ leds_off | reject('eq', 'light.attic_office') | list }}"
 
       # Theme changed -> re-apply live to every office light that is on.
       - conditions:
