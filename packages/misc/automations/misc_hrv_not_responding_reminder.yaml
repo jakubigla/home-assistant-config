@@ -1,0 +1,65 @@
+---
+# HRV (Compit Nano Color 2 + AERO 4): "the ventilation is not doing its job"
+# reminder. Two states that raise no alarm on sensor.hrv_ventilation_alarm:
+#
+#   gear 0           the unit reports that it is not moving air
+#   climate unknown  the integration no longer reports the operating mode, so
+#                    misc_hrv_ventilation_mode skips every run (its condition
+#                    needs climate.hrv) - no shower boost, no low-when-away
+#
+# Both went unnoticed: the mode arbiter last ran 2026-11-24 and the gear read 0
+# from 2026-12-30. Checked daily at 10:00, at most one push per 7 days; the 2 h
+# hold ignores cloud-poll dropouts.
+
+alias: "HRV: Not responding reminder"
+description: >-
+  Push when the HRV has reported gear 0 or no operating mode for 2 hours;
+  repeat at most once a week.
+id: b7d41c09-5e2a-4f63-8a17-c3e90d5b6f28
+mode: single
+max_exceeded: silent
+
+triggers:
+  - trigger: time
+    at: "10:00:00"
+
+conditions:
+  - condition: or
+    conditions:
+      - condition: state
+        entity_id: sensor.hrv_ventilation_gear
+        state: "0"
+        for: "02:00:00"
+      - condition: state
+        entity_id: climate.hrv
+        state: "unknown"
+        for: "02:00:00"
+  - condition: template
+    value_template: >-
+      {{
+        this.attributes.last_triggered is none
+        or (now() - this.attributes.last_triggered) > timedelta(days=7)
+      }}
+
+actions:
+  - variables:
+      title: "HRV needs a look"
+      message: >-
+        {% if is_state('sensor.hrv_ventilation_gear', '0') -%}
+        The ventilation unit reports gear 0 (not running).
+        {% endif -%}
+        {% if is_state('climate.hrv', 'unknown') -%}
+        Home Assistant gets no operating mode from it, so shower boost and
+        low-when-away are off.
+        {% endif -%}
+        Check the Nano Color panel and the iNext app.
+  - action: notify.mobile_app_iglofon_new
+    data:
+      title: "{{ title }}"
+      message: "{{ message }}"
+    continue_on_error: true
+  - action: persistent_notification.create
+    data:
+      notification_id: hrv_not_responding
+      title: "{{ title }}"
+      message: "{{ message }}"
