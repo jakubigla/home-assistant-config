@@ -37,7 +37,7 @@ A **one-off run** can be armed from the dashboard (pick type + datetime, tap Sch
 
 Per-type skip:
 
-- **Lawn skip** — out of lawn season (May–Sep), raining now, or **accumulated rain ≥ 3 mm** (Open-Meteo, last 24h + next 12h, via `sensor.garden_rain_accumulation`). Soil moisture is deliberately NOT a veto — the probes proved unreliable. The mm rule is **fail-open**: if Open-Meteo is unreachable the sensor reads `unavailable` and `float(0)` keeps it from forcing a skip (raining-now still guards active rain). A few drops (< 3 mm) won't skip.
+- **Lawn skip** — out of lawn season (May–Sep), raining now, or **accumulated rain ≥ 3 mm** (Open-Meteo, last 24h + next 12h, via `sensor.garden_rain_accumulation`). Soil moisture is deliberately NOT a veto — the probes proved unreliable. The mm rule is **fail-open**: if Open-Meteo is unreachable the sensor reads `unavailable` and `float(0)` keeps it from forcing a skip (raining-now still guards active rain). If Open-Meteo answers without hourly data, the last total is held for up to 3 h, then reads 0. A few drops (< 3 mm) won't skip.
 - **Drip skip** — identical to lawn skip: out of season (May–Sep), raining now, or accumulated rain ≥ 3 mm.
 
 ### Modes

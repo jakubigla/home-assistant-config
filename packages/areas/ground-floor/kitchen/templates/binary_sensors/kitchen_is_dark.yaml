@@ -4,8 +4,11 @@ binary_sensor:
     device_class: light
     delay_on: "00:00:05"
     delay_off: "00:00:30"
+    # Lux from the kitchen FP2 (F1C5). Its predecessor's
+    # sensor.ground_floor_illuminance went away with the Dec 2026 sensor swap;
+    # float(0) then read 0 lux and kept the kitchen "dark" all day.
     state: >
-      {% set illuminance = states('sensor.ground_floor_illuminance') | float(0) %}
+      {% set illuminance = states('sensor.kitchen_fp2_light_level') | float(0) %}
       {% set outdoor_dark = is_state('binary_sensor.outdoor_is_dark', 'on') %}
       {% set currently_dark = is_state('binary_sensor.kitchen_is_dark', 'on') %}
 
@@ -17,7 +20,7 @@ binary_sensor:
         {{ illuminance < 40 }}
       {% endif %}
     attributes:
-      illuminance: "{{ states('sensor.ground_floor_illuminance') }}"
+      illuminance: "{{ states('sensor.kitchen_fp2_light_level') }}"
       outdoor_dark: "{{ is_state('binary_sensor.outdoor_is_dark', 'on') }}"
       threshold_used: >
         {% if is_state('binary_sensor.outdoor_is_dark', 'on') %}

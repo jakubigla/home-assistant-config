@@ -155,18 +155,26 @@ rest:
       - name: Garden Rain Accumulation
         unique_id: garden_rain_accumulation_mm
         unit_of_measurement: mm
+        # Open-Meteo sometimes answers with JSON that has no `hourly` block (8
+        # times 2026-12-30..2027-01-01, 7 of them on the hour). The sensor then
+        # went unknown for 30 min, which the skip rules read as 0 mm - and the
+        # irrigation triggers are on the hour too. Hold the last total instead,
+        # for at most 3 h so a long outage still fails open.
         value_template: >
-          {% set t = value_json.hourly.time %}
-          {% set p = value_json.hourly.precipitation %}
-          {% set lo = (now() - timedelta(hours=24)).strftime('%Y-%m-%dT%H') %}
-          {% set hi = (now() + timedelta(hours=12)).strftime('%Y-%m-%dT%H') %}
-          {% set ns = namespace(total=0.0) %}
-          {% for i in range(t | count) %}
-            {% if t[i][:13] >= lo and t[i][:13] <= hi %}
-              {% set ns.total = ns.total + (p[i] | float(0)) %}
-            {% endif %}
-          {% endfor %}
-          {{ ns.total | round(2) }}
-        json_attributes_path: "$.hourly"
-        json_attributes:
-          - time
+          {% if value_json is defined and value_json.hourly is defined %}
+            {% set t = value_json.hourly.time %}
+            {% set p = value_json.hourly.precipitation %}
+            {% set lo = (now() - timedelta(hours=24)).strftime('%Y-%m-%dT%H') %}
+            {% set hi = (now() + timedelta(hours=12)).strftime('%Y-%m-%dT%H') %}
+            {% set ns = namespace(total=0.0) %}
+            {% for i in range(t | count) %}
+              {% if t[i][:13] >= lo and t[i][:13] <= hi %}
+                {% set ns.total = ns.total + (p[i] | float(0)) %}
+              {% endif %}
+            {% endfor %}
+            {{ ns.total | round(2) }}
+          {% else %}
+            {% set last = states.sensor.garden_rain_accumulation %}
+            {{ last.state if last and is_number(last.state)
+               and now() - last.last_updated < timedelta(hours=3) else 0 }}
+          {% endif %}

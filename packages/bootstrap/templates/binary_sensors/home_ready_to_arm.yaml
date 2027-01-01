@@ -1,6 +1,10 @@
 ---
 binary_sensor:
   - name: home_ready_to_arm
+    # Any door or presence sensor that isn't on/off blocks "ready" on purpose.
+    # The laundry motion sensor is the exception: dead since Oct 2026, it held
+    # the dashboards on "Not Ready" for good. It is skipped while it has no
+    # value and counts again by itself once it reports.
     state: >
       {% set doors = [
         states('binary_sensor.terrace_left_door'),
@@ -8,16 +12,17 @@ binary_sensor:
         states('binary_sensor.balcony_door'),
         states('binary_sensor.garage_door')
       ] %}
+      {% set laundry = 'binary_sensor.laundry_room_sensor_occupancy' %}
       {% set presence = [
         states('binary_sensor.bedroom_entrance_presence'),
         states('binary_sensor.bathroom_presence'),
         states('binary_sensor.first_floor_corridor_presence'),
-        states('binary_sensor.laundry_room_sensor_occupancy'),
         states('binary_sensor.bedroom_wardrobe_occupancy')
-      ] %}
+      ] + ([states(laundry)] if has_value(laundry) else []) %}
       {% set open_doors = doors | select('eq', 'on') | list | count %}
       {% set occupied = presence | select('eq', 'on') | list | count %}
-      {% set any_bad = (doors + presence) | reject('in', ['on', 'off']) | list | count > 0 %}
+      {% set any_bad = (doors + presence)
+        | reject('in', ['on', 'off']) | list | count > 0 %}
       {{ open_doors == 0 and occupied == 0 and not any_bad }}
     attributes:
       open_doors_count: >
