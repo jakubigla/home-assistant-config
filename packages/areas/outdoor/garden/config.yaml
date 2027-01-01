@@ -155,8 +155,8 @@ rest:
       - name: Garden Rain Accumulation
         unique_id: garden_rain_accumulation_mm
         unit_of_measurement: mm
-        # Open-Meteo sometimes answers a top-of-the-hour poll with JSON that has
-        # no `hourly` block (8 times 2026-12-30..2027-01-01). The sensor then
+        # Open-Meteo sometimes answers with JSON that has no `hourly` block (8
+        # times 2026-12-30..2027-01-01, 7 of them on the hour). The sensor then
         # went unknown for 30 min, which the skip rules read as 0 mm - and the
         # irrigation triggers are on the hour too. Hold the last total instead,
         # for at most 3 h so a long outage still fails open.
