@@ -10,7 +10,7 @@ sections:
       - type: custom:mushroom-template-card
         icon: mdi:brightness-6
         primary: >-
-          Kitchen · {{ states('sensor.ground_floor_illuminance') }} lx
+          Kitchen · {{ states('sensor.kitchen_fp2_light_level') }} lx
         secondary: >-
           Presence: {{ 'detected' if is_state('binary_sensor.kitchen_presence','on') else 'clear' }}
         layout: horizontal
